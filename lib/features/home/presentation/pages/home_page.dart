@@ -4,6 +4,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
 import 'dart:async';
 import 'package:flutter_svg/flutter_svg.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../design_system/atoms/glass_card.dart';
 import '../widgets/organisms/neumorphic_dashboard_card.dart';
 
@@ -257,7 +258,7 @@ class _HomePageState extends ConsumerState<HomePage> {
                           height: 82,
                           decoration: BoxDecoration(
                             image: DecorationImage(
-                              image: NetworkImage('http://localhost:5050/api/gamification/border/${userStats.tier}'),
+                              image: NetworkImage('${ApiClient.baseUrl}/gamification/border/${userStats.tier}'),
                               fit: BoxFit.contain,
                             ),
                           ),
@@ -287,7 +288,7 @@ class _HomePageState extends ConsumerState<HomePage> {
 
           // Auto-swiping Carousel
           SizedBox(
-            height: 220, // Increased height to prevent vertical shadow clipping
+            height: 250, // Increased height to fix bottom overflow and prevent shadow clipping
             child: PageView(
               clipBehavior: Clip.none, // Removes the wall/box effect on swipe
               controller: _pageController,

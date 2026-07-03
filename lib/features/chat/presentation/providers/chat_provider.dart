@@ -73,14 +73,27 @@ class Friend {
   final String id;
   final String username;
   final String status;
+  final String? avatarUrl;
+  final int tier;
+  final int exp;
 
-  Friend({required this.id, required this.username, required this.status});
+  Friend({
+    required this.id, 
+    required this.username, 
+    required this.status,
+    this.avatarUrl,
+    this.tier = 1,
+    this.exp = 0,
+  });
 
   factory Friend.fromJson(Map<String, dynamic> json) {
     return Friend(
       id: json['id'],
       username: json['username'],
       status: json['status'],
+      avatarUrl: json['avatar_url'],
+      tier: json['tier'] ?? 1,
+      exp: json['exp'] ?? 0,
     );
   }
 }

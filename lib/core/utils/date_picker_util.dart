@@ -1,56 +1,54 @@
-import 'package:flutter/cupertino.dart';
 import 'package:flutter/material.dart';
 
 Future<DateTime?> showCustomDateTimePicker(BuildContext context, {DateTime? initialDate}) async {
   DateTime selectedDate = initialDate ?? DateTime.now();
 
-  return await showModalBottomSheet<DateTime>(
+  final DateTime? date = await showDatePicker(
     context: context,
-    backgroundColor: Colors.transparent,
-    isScrollControlled: true,
-    builder: (BuildContext builder) {
-      return Container(
-        height: MediaQuery.of(context).size.height * 0.4,
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.only(
-            topLeft: Radius.circular(24.0),
-            topRight: Radius.circular(24.0),
+    initialDate: selectedDate,
+    firstDate: DateTime.now().subtract(const Duration(days: 365)),
+    lastDate: DateTime.now().add(const Duration(days: 365 * 5)),
+    builder: (context, child) {
+      return Theme(
+        data: Theme.of(context).copyWith(
+          colorScheme: const ColorScheme.light(
+            primary: Color(0xFF6B4EFF),
+            onPrimary: Colors.white,
+            onSurface: Colors.black87,
+          ),
+          textButtonTheme: TextButtonThemeData(
+            style: TextButton.styleFrom(foregroundColor: const Color(0xFF6B4EFF)),
           ),
         ),
-        child: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16.0, vertical: 12.0),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    child: const Text('Cancel', style: TextStyle(color: Colors.grey, fontSize: 16)),
-                  ),
-                  const Text('Select Date & Time', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 18, color: Colors.black87)),
-                  TextButton(
-                    onPressed: () => Navigator.of(context).pop(selectedDate),
-                    child: const Text('Done', style: TextStyle(color: Color(0xFF4CAF50), fontWeight: FontWeight.bold, fontSize: 16)),
-                  ),
-                ],
-              ),
-            ),
-            const Divider(height: 1),
-            Expanded(
-              child: CupertinoDatePicker(
-                initialDateTime: selectedDate,
-                mode: CupertinoDatePickerMode.dateAndTime,
-                use24hFormat: true,
-                onDateTimeChanged: (DateTime newDate) {
-                  selectedDate = newDate;
-                },
-              ),
-            ),
-          ],
-        ),
+        child: child!,
       );
     },
   );
+
+  if (date == null) return null;
+
+  if (context.mounted) {
+    final TimeOfDay? time = await showTimePicker(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(selectedDate),
+      builder: (context, child) {
+        return Theme(
+          data: Theme.of(context).copyWith(
+            colorScheme: const ColorScheme.light(
+              primary: Color(0xFF6B4EFF),
+              onSurface: Colors.black87,
+            ),
+            textButtonTheme: TextButtonThemeData(
+              style: TextButton.styleFrom(foregroundColor: const Color(0xFF6B4EFF)),
+            ),
+          ),
+          child: child!,
+        );
+      },
+    );
+
+    if (time == null) return date; // Or return null if time is strictly required. Returning date keeps the flow friendly.
+    return DateTime(date.year, date.month, date.day, time.hour, time.minute);
+  }
+  return date;
 }

@@ -112,6 +112,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with SingleTickerPr
                                 try {
                                   final response = await ApiClient.dio.get('/friends/search/${_friendCodeController.text}');
                                   final friendUsername = response.data['username'];
+                                  final friendAvatarUrl = response.data['avatar_url'];
                                   
                                   if (context.mounted) {
                                     setState(() => isSubmitting = false);
@@ -137,7 +138,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with SingleTickerPr
                                               CircleAvatar(
                                                 radius: 50,
                                                 backgroundColor: const Color(0xFF6B4EFF).withOpacity(0.1),
-                                                backgroundImage: NetworkImage('https://api.dicebear.com/7.x/avataaars/png?seed=$friendUsername'),
+                                                backgroundImage: NetworkImage(friendAvatarUrl ?? 'https://api.dicebear.com/7.x/avataaars/png?seed=$friendUsername'),
                                               ),
                                               const SizedBox(height: 16),
                                               Text(friendUsername, style: const TextStyle(fontSize: 24, fontWeight: FontWeight.w900)),
@@ -374,7 +375,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with SingleTickerPr
               leading: CircleAvatar(
                 radius: 28,
                 backgroundColor: const Color(0xFF6B4EFF).withOpacity(0.1),
-                backgroundImage: NetworkImage('https://api.dicebear.com/7.x/avataaars/png?seed=${friend.username}'),
+                backgroundImage: NetworkImage(friend.avatarUrl ?? 'https://api.dicebear.com/7.x/avataaars/png?seed=${friend.username}'),
               ),
               title: Text(friend.username, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: Colors.black87)),
               subtitle: Padding(

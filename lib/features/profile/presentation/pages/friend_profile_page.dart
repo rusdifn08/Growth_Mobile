@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:dio/dio.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
 
@@ -16,6 +17,8 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
   List<dynamic> todos = [];
   List<dynamic> notes = [];
   List<dynamic> habits = [];
+  List<dynamic> weekly = [];
+  Map<String, dynamic>? gamificationStats;
 
   @override
   void initState() {
@@ -29,6 +32,8 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
         ApiClient.dio.get('/todos/user/${widget.friend.id}'),
         ApiClient.dio.get('/notes/user/${widget.friend.id}'),
         ApiClient.dio.get('/habits/user/${widget.friend.id}'),
+        ApiClient.dio.get('/weekly/user/${widget.friend.id}').catchError((_) => Response(requestOptions: RequestOptions(path: ''), data: {'tasks': []})),
+        ApiClient.dio.get('/gamification/profile/${widget.friend.id}').catchError((_) => Response(requestOptions: RequestOptions(path: ''), data: {})),
       ]);
 
       if (mounted) {
@@ -36,6 +41,18 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
           todos = responses[0].data;
           notes = responses[1].data;
           habits = responses[2].data;
+          
+          final weeklyData = responses[3].data;
+          if (weeklyData is Map && weeklyData.containsKey('tasks')) {
+             weekly = weeklyData['tasks'];
+          } else if (weeklyData is List) {
+             weekly = weeklyData;
+          }
+
+          final gData = responses[4].data;
+          if (gData is Map && gData.containsKey('stats')) {
+            gamificationStats = gData['stats'];
+          }
           isLoading = false;
         });
       }
@@ -68,27 +85,44 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
           children: [
             const SizedBox(height: 20),
             // Avatar
-            Center(
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFFE6D7CB),
-                      border: Border.all(color: Colors.white, width: 4),
-                    ),
-                    child: Center(
-                      child: Text(
-                        widget.friend.username[0].toUpperCase(),
-                        style: const TextStyle(fontSize: 40, fontWeight: FontWeight.bold, color: Colors.black54),
+            Builder(
+              builder: (context) {
+                int tier = gamificationStats != null ? (gamificationStats!['tier'] as int? ?? 0) : 0;
+                return Center(
+                  child: Stack(
+                    alignment: Alignment.center,
+                    children: [
+                      // The Profile Picture base
+                      Container(
+                        width: tier > 0 && tier <= 5 ? 100 : 80,
+                        height: tier > 0 && tier <= 5 ? 100 : 80,
+                        decoration: BoxDecoration(
+                          shape: tier > 5 || tier == 0 ? BoxShape.circle : BoxShape.rectangle,
+                          borderRadius: tier > 0 && tier <= 5 ? BorderRadius.circular(16) : null,
+                          color: const Color(0xFFE6D7CB),
+                          border: tier == 0 ? Border.all(color: Colors.white, width: 4) : null,
+                          image: DecorationImage(
+                            image: NetworkImage(widget.friend.avatarUrl ?? 'https://api.dicebear.com/7.x/avataaars/png?seed=${widget.friend.username}'),
+                            fit: BoxFit.cover,
+                          ),
+                        ),
                       ),
-                    ),
+                      // The Tier Border Overlay
+                      if (tier > 0)
+                        Container(
+                          width: 120,
+                          height: 120,
+                          decoration: BoxDecoration(
+                            image: DecorationImage(
+                              image: NetworkImage('${ApiClient.baseUrl}/gamification/border/$tier'),
+                              fit: BoxFit.contain,
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
-                ],
-              ),
+                );
+              }
             ),
             const SizedBox(height: 16),
             Text(
@@ -108,13 +142,14 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
 
             // Stats Row
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 40),
+              padding: const EdgeInsets.symmetric(horizontal: 20),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   _buildStatItem('Habits', habits.length.toString(), Icons.star_rounded, Colors.orange),
-                  _buildStatItem('Success Rate', '95%', Icons.trending_up_rounded, Colors.blue),
-                  _buildStatItem('Total Jobs', todos.length.toString(), Icons.check_circle_rounded, Colors.green),
+                  _buildStatItem('Tier', gamificationStats != null ? gamificationStats!['tier'].toString() : '1', Icons.shield_rounded, Colors.blue),
+                  _buildStatItem('EXP', gamificationStats != null ? gamificationStats!['exp'].toString() : '0', Icons.auto_awesome, Colors.purple),
+                  _buildStatItem('Jobs', todos.length.toString(), Icons.check_circle_rounded, Colors.green),
                 ],
               ),
             ),
@@ -135,16 +170,7 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const Text('Active Jobs', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
-                      TextButton(
-                        onPressed: () {},
-                        child: const Text('See all', style: TextStyle(color: Colors.grey)),
-                      ),
-                    ],
-                  ),
+                  const Text('Active Jobs', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 16),
                   if (isLoading)
                     const Center(child: CircularProgressIndicator())
@@ -157,6 +183,21 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
                     )
                   else
                     ...todos.take(3).map((todo) => _buildTodoCard(todo)),
+
+                  const SizedBox(height: 24),
+                  const Text('Habit Tracking', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                  if (isLoading)
+                    const Center(child: CircularProgressIndicator())
+                  else if (habits.isEmpty)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(20.0),
+                        child: Text("No habits active.", style: TextStyle(color: Colors.grey)),
+                      ),
+                    )
+                  else
+                    ...habits.take(3).map((habit) => _buildHabitCard(habit)),
 
                   const SizedBox(height: 24),
                   const Text('Recent Notes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
@@ -172,6 +213,13 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
                     )
                   else
                     ...notes.take(3).map((note) => _buildNoteCard(note)),
+
+                  if (weekly.isNotEmpty) ...[
+                    const SizedBox(height: 24),
+                    const Text('Weekly Tasks', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 16),
+                    ...weekly.take(3).map((w) => _buildWeeklyCard(w)),
+                  ],
                 ],
               ),
             ),
@@ -236,6 +284,72 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
             child: Text(
               todo['is_completed'] == true ? 'Done' : 'In Progress',
               style: TextStyle(color: Colors.orange.shade800, fontSize: 12, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildHabitCard(dynamic habit) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.purple.shade50,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.purple.shade100),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.purple.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.repeat_rounded, color: Colors.purple),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(habit['title'] ?? 'Habit', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWeeklyCard(dynamic weeklyTask) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.teal.shade50,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.teal.shade100),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: Colors.teal.withOpacity(0.1),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.calendar_today_rounded, color: Colors.teal),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(weeklyTask['title'] ?? 'Weekly Task', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 16)),
+              ],
             ),
           ),
         ],

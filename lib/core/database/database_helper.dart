@@ -168,4 +168,3 @@ CREATE TABLE todos (
     db.close();
   }
 }
-}

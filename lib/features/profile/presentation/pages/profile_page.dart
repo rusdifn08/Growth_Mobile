@@ -306,30 +306,42 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                         Stack(
                           alignment: Alignment.center,
                           children: [
-                            Container(
-                              height: 140,
-                              width: 140,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                border: Border.all(color: tierColor, width: 4),
-                                boxShadow: [
-                                  BoxShadow(
-                                    color: tierColor.withOpacity(0.6),
-                                    blurRadius: 24,
-                                    spreadRadius: 2,
-                                    offset: const Offset(0, 8),
-                                  )
-                                ],
-                              ),
-                              child: Padding(
-                                padding: const EdgeInsets.all(4.0),
-                                child: ClipOval(
-                                  child: Image.network(
-                                    user?.avatarUrl ?? 'https://api.dicebear.com/7.x/avataaars/png?seed=${user?.username ?? 'default'}',
-                                    fit: BoxFit.cover,
-                                  )
+                            Stack(
+                              alignment: Alignment.center,
+                              children: [
+                                // The Profile Picture
+                                Container(
+                                  width: userStats.tier <= 5 ? 120 : 100, 
+                                  height: userStats.tier <= 5 ? 120 : 100,
+                                  decoration: BoxDecoration(
+                                    shape: userStats.tier > 5 ? BoxShape.circle : BoxShape.rectangle,
+                                    borderRadius: userStats.tier <= 5 ? BorderRadius.circular(16) : null,
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: tierColor.withOpacity(0.6),
+                                        blurRadius: 24,
+                                        spreadRadius: 2,
+                                        offset: const Offset(0, 8),
+                                      )
+                                    ],
+                                    image: DecorationImage(
+                                      image: NetworkImage(user?.avatarUrl ?? 'https://api.dicebear.com/7.x/avataaars/png?seed=${user?.username ?? 'default'}'),
+                                      fit: BoxFit.cover,
+                                    ),
+                                  ),
                                 ),
-                              ),
+                                // The Tier Border Image Overlay
+                                Container(
+                                  width: 140, 
+                                  height: 140,
+                                  decoration: BoxDecoration(
+                                    image: DecorationImage(
+                                      image: NetworkImage('${ApiClient.baseUrl}/gamification/border/${userStats.tier}'),
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ).animate().scale(duration: 500.ms, curve: Curves.easeOutBack),
                             if (isTired)
                               Positioned(

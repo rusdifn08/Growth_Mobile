@@ -17,7 +17,7 @@ class NeumorphicDashboardCard extends StatelessWidget {
     required this.baseColor,
     required this.items,
     this.onTap,
-    this.showLiquidOrb = true,
+    this.showLiquidOrb = false,
   });
 
   @override
@@ -143,7 +143,14 @@ class NeumorphicDashboardCard extends StatelessWidget {
                         Container(
                           width: constraints.maxWidth * progress.clamp(0.0, 1.0),
                           decoration: BoxDecoration(
-                            color: _getLiquidColor(),
+                            gradient: LinearGradient(
+                              colors: [
+                                _getLiquidColor().withOpacity(0.5),
+                                _getLiquidColor(),
+                              ],
+                              begin: Alignment.centerLeft,
+                              end: Alignment.centerRight,
+                            ),
                             borderRadius: BorderRadius.circular(10),
                             boxShadow: [
                               BoxShadow(color: _getLiquidColor().withOpacity(0.5), blurRadius: 6, offset: const Offset(0, 2)),
