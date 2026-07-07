@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../../../../core/providers/auth_provider.dart';
+import '../../../../design_system/theme/app_colors.dart';
 import '../../../../core/network/api_client.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:open_filex/open_filex.dart';
@@ -32,9 +33,9 @@ class SettingsPage extends ConsumerWidget {
             Container(
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(colors: [Color(0xFF6B4EFF), Color(0xFF9C27B0)]),
+                gradient: const LinearGradient(colors: [AppColors.primary, AppColors.primaryDark]),
                 borderRadius: BorderRadius.circular(24),
-                boxShadow: [BoxShadow(color: const Color(0xFF6B4EFF).withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
+                boxShadow: [BoxShadow(color: AppColors.primary.withOpacity(0.3), blurRadius: 15, offset: const Offset(0, 8))],
               ),
               child: Row(
                 children: [
@@ -190,6 +191,7 @@ class SettingsPage extends ConsumerWidget {
               child: TextButton.icon(
                 onPressed: () {
                   ref.read(authProvider.notifier).logout();
+                  context.go('/login');
                 },
                 icon: const Icon(Icons.logout_rounded, color: Colors.red),
                 label: const Text('Log Out', style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold, fontSize: 16)),
@@ -215,7 +217,7 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 
-  Widget _buildSettingTile(IconData icon, String title, String subtitle, VoidCallback onTap, {Color iconColor = const Color(0xFF6B4EFF)}) {
+  Widget _buildSettingTile(IconData icon, String title, String subtitle, VoidCallback onTap, {Color iconColor = AppColors.primary}) {
     return ListTile(
       onTap: onTap,
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),

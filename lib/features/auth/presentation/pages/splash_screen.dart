@@ -47,7 +47,7 @@ class _SplashScreenState extends State<SplashScreen> {
                 height: 100,
               ),
             ).animate()
-              .scale(duration: 1000.ms, curve: Curves.easeOutElastic) // Bouncing in
+              .scale(duration: 1000.ms, curve: Curves.elasticOut) // Bouncing in
               .shimmer(delay: 800.ms, duration: 1500.ms) // Efek kilau profesional
               .slideY(begin: 0.1, end: 0, duration: 800.ms),
             
