@@ -20,6 +20,7 @@ class _RegisterPageState extends State<RegisterPage> {
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
   Future<void> _register() async {
     setState(() => _isLoading = true);
@@ -67,10 +68,20 @@ class _RegisterPageState extends State<RegisterPage> {
                   ),
                 ),
                 const SizedBox(height: 8),
-                const Icon(
-                  Icons.person_add_alt_1_rounded, 
-                  size: 56, 
-                  color: AppColors.primary
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primaryLight.withOpacity(0.3),
+                        blurRadius: 30,
+                        spreadRadius: 5,
+                      ),
+                    ],
+                  ),
+                  child: Image.asset('assets/icon.png', width: 64, height: 64),
                 ).animate().scale(delay: 100.ms, duration: 600.ms, curve: Curves.easeOutBack),
                 
                 const SizedBox(height: 32),
@@ -104,10 +115,21 @@ class _RegisterPageState extends State<RegisterPage> {
                       ),
                       const SizedBox(height: 20),
                       ClayInput(
+                        controller: _passwordController,
                         hintText: 'Password',
                         icon: Icons.lock_rounded,
-                        obscureText: true,
-                        controller: _passwordController,
+                        obscureText: _obscurePassword,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                            color: AppColors.textMuted,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
+                        ),
                       ),
                       
                       const SizedBox(height: 40),
