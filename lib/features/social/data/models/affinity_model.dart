@@ -5,6 +5,9 @@ class AffinityConnection {
   final String affinityType; // partner, bro, bestie, confidant
   final String status; // pending, accepted
   final String createdAt;
+  // Optional: for displaying requester name in pending list
+  final String? requesterUsername;
+  final String? requesterAvatar;
 
   AffinityConnection({
     required this.id,
@@ -13,6 +16,8 @@ class AffinityConnection {
     required this.affinityType,
     required this.status,
     required this.createdAt,
+    this.requesterUsername,
+    this.requesterAvatar,
   });
 
   factory AffinityConnection.fromJson(Map<String, dynamic> json) {
@@ -23,6 +28,8 @@ class AffinityConnection {
       affinityType: json['affinity_type'],
       status: json['status'],
       createdAt: json['created_at'],
+      requesterUsername: json['requester_username'],
+      requesterAvatar: json['requester_avatar'],
     );
   }
 }

@@ -101,45 +101,52 @@ class _SocialPageState extends ConsumerState<SocialPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  // --- Affinity Section ---
-                  const Text('Affinity Connections', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
-                  const SizedBox(height: 8),
-                  
-                  if (pendingRequests.isNotEmpty) ...[
-                    Container(
-                      padding: const EdgeInsets.all(12),
-                      margin: const EdgeInsets.only(bottom: 16),
-                      decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(12)),
-                      child: Column(
-                        children: pendingRequests.map((req) => Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Text('Request for ${req.affinityType}', style: const TextStyle(fontWeight: FontWeight.bold)),
-                            Row(
-                              children: [
-                                IconButton(icon: const Icon(Icons.check, color: Colors.green), onPressed: () => ref.read(affinityProvider.notifier).respondAffinity(req.id, 'accepted')),
-                                IconButton(icon: const Icon(Icons.close, color: Colors.red), onPressed: () => ref.read(affinityProvider.notifier).respondAffinity(req.id, 'rejected')),
-                              ]
-                            )
-                          ]
-                        )).toList(),
-                      )
+                  // --- Affinity Section Banner ---
+                  GestureDetector(
+                    onTap: () => context.push('/affinity'),
+                    child: Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [BoxShadow(color: const Color(0xFF8B5CF6).withOpacity(0.4), blurRadius: 16, offset: const Offset(0, 6))],
+                      ),
+                      child: Row(
+                        children: [
+                          const Text('🌟', style: TextStyle(fontSize: 36)),
+                          const SizedBox(width: 16),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Affinity Connections', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                              const Text('Pasangan · Saudara · Sahabat · Kepercayaan', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                              if (pendingRequests.isNotEmpty)
+                                Container(
+                                  margin: const EdgeInsets.only(top: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: Colors.amber,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    '${pendingRequests.length} permintaan masuk!',
+                                    style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 11),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const Spacer(),
+                          const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 18),
+                        ],
+                      ),
                     ),
-                  ],
-
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(
-                      children: [
-                        _buildAffinitySlot('Partner', partnerCount, 1, Colors.pink),
-                        _buildAffinitySlot('Bros', broCount, 4, Colors.blue),
-                        _buildAffinitySlot('Besties', bestieCount, 4, Colors.purple),
-                        _buildAffinitySlot('Confidants', confidantCount, 5, Colors.teal),
-                      ],
-                    ),
-                  ),
+                  ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.1, end: 0),
                   const SizedBox(height: 32),
-                  // ------------------------
+                  // ----------------------------
 
                   const Text('Leaderboard', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
                   const SizedBox(height: 8),

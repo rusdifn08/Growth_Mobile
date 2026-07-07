@@ -23,6 +23,7 @@ import '../../features/gamification/presentation/pages/shop_page.dart';
 import '../../features/gamification/presentation/pages/quests_page.dart';
 import '../../features/social/presentation/pages/squads_page.dart';
 import '../../features/home/presentation/pages/kpi_dashboard_page.dart';
+import '../../features/social/presentation/pages/affinity_page.dart';
 
 final appRouter = GoRouter(
   navigatorKey: ExpAnimator.navigatorKey,
@@ -64,5 +65,6 @@ final appRouter = GoRouter(
     GoRoute(path: '/quests', builder: (context, state) => const QuestsPage()),
     GoRoute(path: '/squads', builder: (context, state) => const SquadsPage()),
     GoRoute(path: '/kpi_dashboard', builder: (context, state) => const KpiDashboardPage()),
+    GoRoute(path: '/affinity', builder: (context, state) => const AffinityPage()),
   ],
 );
