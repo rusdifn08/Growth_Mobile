@@ -27,7 +27,8 @@ class LocalDatabase {
 
   Future _onUpgrade(Database db, int oldVersion, int newVersion) async {
     if (oldVersion < 2) {
-      await db.execute('ALTER TABLE messages ADD COLUMN is_read INTEGER DEFAULT 0');
+      await db
+          .execute('ALTER TABLE messages ADD COLUMN is_read INTEGER DEFAULT 0');
     }
   }
 
@@ -70,11 +71,23 @@ CREATE TABLE messages (
     );
   }
 
-  Future<List<Map<String, dynamic>>> getMessages(String currentUserId, String friendId) async {
+  Future<void> updateMessageReadStatus(String id, bool isRead) async {
+    final db = await instance.database;
+    await db.update(
+      'messages',
+      {'is_read': isRead ? 1 : 0},
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> getMessages(
+      String currentUserId, String friendId) async {
     final db = await instance.database;
     final result = await db.query(
       'messages',
-      where: '(sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)',
+      where:
+          '(sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)',
       whereArgs: [currentUserId, friendId, friendId, currentUserId],
       orderBy: 'created_at ASC',
     );
@@ -85,16 +98,19 @@ CREATE TABLE messages (
     final db = await instance.database;
     await db.delete(
       'messages',
-      where: '(sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)',
+      where:
+          '(sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)',
       whereArgs: [currentUserId, friendId, friendId, currentUserId],
     );
   }
 
-  Future<Map<String, dynamic>?> getLastMessage(String currentUserId, String friendId) async {
+  Future<Map<String, dynamic>?> getLastMessage(
+      String currentUserId, String friendId) async {
     final db = await instance.database;
     final result = await db.query(
       'messages',
-      where: '(sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)',
+      where:
+          '(sender_id = ? AND receiver_id = ?) OR (sender_id = ? AND receiver_id = ?)',
       whereArgs: [currentUserId, friendId, friendId, currentUserId],
       orderBy: 'created_at DESC',
       limit: 1,
