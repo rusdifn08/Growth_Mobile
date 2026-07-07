@@ -2,9 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
+import 'dart:ui';
 import 'dart:async';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:home_widget/home_widget.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/services/ota_service.dart';
 import '../../../../design_system/atoms/glass_card.dart';
 import '../widgets/organisms/neumorphic_dashboard_card.dart';
 
@@ -38,6 +41,34 @@ class _HomePageState extends ConsumerState<HomePage> {
   void initState() {
     super.initState();
     _startAutoScroll();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      OtaService.checkForUpdates(context);
+    });
+  }
+
+  Future<void> _pinWidget(BuildContext context, String dataKey, String title) async {
+    try {
+      await HomeWidget.saveWidgetData<String>('widget_title', title);
+      await HomeWidget.updateWidget(
+        name: 'HomeWidgetProvider',
+        iOSName: 'HomeWidgetProvider',
+      );
+      await HomeWidget.requestPinWidget(
+        name: 'HomeWidgetProvider',
+        androidName: 'HomeWidgetProvider',
+      );
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Widget added to home screen!')),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Failed to pin widget: $e')),
+        );
+      }
+    }
   }
 
   @override
@@ -288,11 +319,11 @@ class _HomePageState extends ConsumerState<HomePage> {
 
           // Auto-swiping Carousel
           SizedBox(
-            height: 250, // Increased height to fix bottom overflow and prevent shadow clipping
+            height: 250,
             child: PageView(
-              clipBehavior: Clip.none, // Removes the wall/box effect on swipe
               controller: _pageController,
-              onPageChanged: (int page) {
+              physics: const BouncingScrollPhysics(), // Makes manual swiping smoother and less rigid
+              onPageChanged: (page) {
                 setState(() {
                   _currentPage = page;
                 });
@@ -311,14 +342,19 @@ class _HomePageState extends ConsumerState<HomePage> {
                 ),
                 NeumorphicDashboardCard(
                   title: 'Tracking Habits',
-                  progress: habits.isNotEmpty ? 1.0 : 0.0, // Assuming 1.0 for now if has habits
+                  progress: habits.isNotEmpty ? habits.where((h) => h.isCompleted).length / habits.length : 0.0,
                   baseColor: const Color(0xFFFF7A51), // Coral
                   showLiquidOrb: false,
                   onTap: () => ref.read(navProvider.notifier).state = 1,
+                  onLongPress: () => _pinWidget(context, 'habits', 'Habits'),
                   items: habits.take(3).map((h) => DashboardListItem(
                     title: h.title,
                     subtitle: '${h.streak} day streak',
-                    showCheckbox: false,
+                    showCheckbox: true,
+                    isChecked: h.isCompleted,
+                    onTap: () {
+                      ref.read(habitProvider.notifier).toggleHabit(h.id);
+                    },
                   )).toList(),
                 ),
                 NeumorphicDashboardCard(
@@ -345,10 +381,12 @@ class _HomePageState extends ConsumerState<HomePage> {
                   progress: notes.isNotEmpty ? 1.0 : 0.0,
                   baseColor: const Color(0xFF9C27B0), // Purple
                   onTap: () => ref.read(navProvider.notifier).state = 5,
+                  onLongPress: () => _pinWidget(context, 'notes', 'Notes'),
                   items: notes.take(3).map((n) => DashboardListItem(
                     title: n.title,
                     subtitle: n.tag,
                     showCheckbox: false,
+                    onTap: () => ref.read(navProvider.notifier).state = 5,
                   )).toList(),
                 ),
               ],
@@ -419,6 +457,10 @@ class _HomePageState extends ConsumerState<HomePage> {
               physics: const BouncingScrollPhysics(),
               clipBehavior: Clip.none,
               children: [
+                _buildHorizontalActionTile(context, 'Quests', 'Daily Misi', Icons.explore_rounded, const Color(0xFFFF5252), null, () => context.push('/quests')),
+                const SizedBox(width: 16),
+                _buildHorizontalActionTile(context, 'Squads', 'Teams', Icons.group_work_rounded, const Color(0xFF3F51B5), null, () => context.push('/squads')),
+                const SizedBox(width: 16),
                 _buildHorizontalActionTile(context, 'Store', 'Buy Items', Icons.store_rounded, const Color(0xFF6B4EFF), null, () => context.push('/shop')),
                 const SizedBox(width: 16),
                 _buildHorizontalActionTile(context, 'Weekly Task', 'Plan ahead', Icons.calendar_month_rounded, const Color(0xFFFF9800), null, () => context.push('/weekly')),

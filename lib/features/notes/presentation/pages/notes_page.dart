@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import '../widgets/organisms/notes_grid.dart';
+import 'note_detail_page.dart';
 import '../providers/notes_provider.dart';
 import 'dart:math';
 import 'package:intl/intl.dart';
 import '../../../../core/utils/date_picker_util.dart';
-import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+import '../../../../core/utils/icon_mapper.dart';
+import '../../../../core/widgets/icon_picker_dialog.dart';
 import '../../../../core/providers/category_provider.dart';
 
 class NotesPage extends ConsumerStatefulWidget {
@@ -178,7 +180,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                                 child: Column(
                                   mainAxisAlignment: MainAxisAlignment.center,
                                   children: [
-                                    Text(filter.icon, style: TextStyle(fontSize: 20, color: isSelected ? Colors.white : filter.color)),
+                                    Icon(IconMapper.getIcon(filter.icon), size: 20, color: isSelected ? Colors.white : filter.color),
                                     const SizedBox(height: 4),
                                     Text(
                                       filter.name,
@@ -208,7 +210,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                         ),
                         onPressed: () {
                           if (titleController.text.isNotEmpty) {
-                            final categoryData = ref.read(categoryProvider).firstWhere((c) => c.name == selectedTag, orElse: () => CategoryModel(id: '', feature: 'notes', name: selectedTag, icon: '🌟', color: const Color(0xFF9C27B0)));
+                            final categoryData = ref.read(categoryProvider).firstWhere((c) => c.name == selectedTag, orElse: () => CategoryModel(id: '', feature: 'notes', name: selectedTag, icon: 'star', color: const Color(0xFF9C27B0)));
 
                             ref.read(notesProvider.notifier).addNote(Note(
                               id: Random().nextInt(1000).toString(),
@@ -237,7 +239,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
 
   void _showAddCategorySheet(String feature) {
     final catController = TextEditingController();
-    String emoji = '🌟';
+    String emoji = 'star';
     Color color = const Color(0xFF9C27B0);
     
     showModalBottomSheet(
@@ -263,15 +265,10 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                           context: ctx,
                           backgroundColor: Colors.transparent,
                           builder: (BuildContext ctxEmoji) {
-                            return Container(
-                              height: 300,
-                              decoration: const BoxDecoration(color: Colors.white, borderRadius: BorderRadius.vertical(top: Radius.circular(24))),
-                              child: EmojiPicker(
-                                onEmojiSelected: (category, em) {
-                                  setCatState(() => emoji = em.emoji);
-                                  Navigator.pop(ctxEmoji);
-                                },
-                              ),
+                            return IconPickerDialog(
+                              onIconSelected: (iconName) {
+                                setCatState(() => emoji = iconName);
+                              }
                             );
                           }
                         );
@@ -279,7 +276,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                       child: Container(
                         height: 56, width: 56,
                         decoration: BoxDecoration(color: Colors.grey.shade100, borderRadius: BorderRadius.circular(16), border: Border.all(color: Colors.grey.shade300)),
-                        child: Center(child: Text(emoji, style: const TextStyle(fontSize: 28))),
+                        child: Center(child: Icon(IconMapper.getIcon(emoji), size: 28)),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -356,6 +353,7 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                   child: NotesGrid(
                     isGrid: _isGrid,
                     notes: notes.map((n) => {
+                      'id': n.id,
                       'title': n.title,
                       'content': n.content,
                       'date': n.date,
@@ -363,6 +361,10 @@ class _NotesPageState extends ConsumerState<NotesPage> {
                       'color': n.color.value,
                       'deadline': n.deadline,
                     }).toList(),
+                    onNoteTap: (id) {
+                      final note = notes.firstWhere((n) => n.id == id);
+                      Navigator.push(context, MaterialPageRoute(builder: (_) => NoteDetailPage(note: note)));
+                    },
                   ),
                 ),
                 const SliverToBoxAdapter(child: SizedBox(height: 120)),

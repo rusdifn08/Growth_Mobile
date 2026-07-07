@@ -136,23 +136,23 @@ CREATE TABLE todos (
     // Insert Default Categories
     final defaultCategories = [
       // Habits
-      {'id': 'cat_h_1', 'feature': 'habit', 'name': 'Morning', 'icon': '☀️', 'color': '#FF9800'},
-      {'id': 'cat_h_2', 'feature': 'habit', 'name': 'Afternoon', 'icon': '⛅', 'color': '#2196F3'},
-      {'id': 'cat_h_3', 'feature': 'habit', 'name': 'Evening', 'icon': '🌙', 'color': '#3F51B5'},
+      {'id': 'cat_h_1', 'feature': 'habit', 'name': 'Morning', 'icon': 'sun', 'color': '#FF9800'},
+      {'id': 'cat_h_2', 'feature': 'habit', 'name': 'Afternoon', 'icon': 'cloud', 'color': '#2196F3'},
+      {'id': 'cat_h_3', 'feature': 'habit', 'name': 'Evening', 'icon': 'moon', 'color': '#3F51B5'},
       
       // Todos
-      {'id': 'cat_t_1', 'feature': 'todo', 'name': 'Work', 'icon': '💼', 'color': '#F44336'},
-      {'id': 'cat_t_2', 'feature': 'todo', 'name': 'Personal', 'icon': '🏠', 'color': '#4CAF50'},
-      {'id': 'cat_t_3', 'feature': 'todo', 'name': 'Urgent', 'icon': '🔥', 'color': '#E91E63'},
+      {'id': 'cat_t_1', 'feature': 'todo', 'name': 'Work', 'icon': 'work', 'color': '#F44336'},
+      {'id': 'cat_t_2', 'feature': 'todo', 'name': 'Personal', 'icon': 'home', 'color': '#4CAF50'},
+      {'id': 'cat_t_3', 'feature': 'todo', 'name': 'Urgent', 'icon': 'fire', 'color': '#E91E63'},
       
       // Money Expense
-      {'id': 'cat_me_1', 'feature': 'money_expense', 'name': 'Food', 'icon': '🍔', 'color': '#FFC107'},
-      {'id': 'cat_me_2', 'feature': 'money_expense', 'name': 'Transport', 'icon': '🚗', 'color': '#00BCD4'},
-      {'id': 'cat_me_3', 'feature': 'money_expense', 'name': 'Shopping', 'icon': '🛍️', 'color': '#9C27B0'},
+      {'id': 'cat_me_1', 'feature': 'money_expense', 'name': 'Food', 'icon': 'food', 'color': '#FFC107'},
+      {'id': 'cat_me_2', 'feature': 'money_expense', 'name': 'Transport', 'icon': 'car', 'color': '#00BCD4'},
+      {'id': 'cat_me_3', 'feature': 'money_expense', 'name': 'Shopping', 'icon': 'cart', 'color': '#9C27B0'},
       
       // Money Income
-      {'id': 'cat_mi_1', 'feature': 'money_income', 'name': 'Salary', 'icon': '💵', 'color': '#4CAF50'},
-      {'id': 'cat_mi_2', 'feature': 'money_income', 'name': 'Bonus', 'icon': '🎉', 'color': '#8BC34A'},
+      {'id': 'cat_mi_1', 'feature': 'money_income', 'name': 'Salary', 'icon': 'money', 'color': '#4CAF50'},
+      {'id': 'cat_mi_2', 'feature': 'money_income', 'name': 'Bonus', 'icon': 'gift', 'color': '#8BC34A'},
     ];
 
     for (final cat in defaultCategories) {

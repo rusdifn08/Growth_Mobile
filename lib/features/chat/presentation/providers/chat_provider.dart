@@ -6,6 +6,8 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/network/local_database.dart';
+import '../../../../core/utils/interaction_animator.dart';
+import '../../../../features/social/presentation/providers/affinity_provider.dart';
 import 'package:path_provider/path_provider.dart';
 
 class ChatMessage {
@@ -164,6 +166,19 @@ class ChatNotifier extends StateNotifier<ChatState> {
   }
 
   Future<void> _handleIncomingMessage(ChatMessage newMsg) async {
+    // Check for affinity interaction
+    if (newMsg.messageType == 'affinity_interaction') {
+      InteractionAnimator.showInteraction(newMsg.content);
+      return;
+    }
+
+    // Check for affinity request
+    if (newMsg.messageType == 'affinity_request') {
+      // Trigger refresh of affinities if we want
+      // For a quick MVP, we could just show a snackbar or ignore until they open page
+      return;
+    }
+
     if (newMsg.messageType == 'read_receipt') {
       final msgId = newMsg.content;
       if (mounted) {

@@ -10,6 +10,7 @@ class TodoListItem extends StatelessWidget {
   final Color categoryColor;
   final VoidCallback onToggle;
   final VoidCallback onDelete;
+  final VoidCallback onEdit;
 
   const TodoListItem({
     super.key,
@@ -20,6 +21,7 @@ class TodoListItem extends StatelessWidget {
     required this.categoryColor,
     required this.onToggle,
     required this.onDelete,
+    required this.onEdit,
   });
 
   @override
@@ -40,11 +42,13 @@ class TodoListItem extends StatelessWidget {
       ),
       child: Padding(
         padding: const EdgeInsets.only(bottom: 16.0),
-        child: GlassCard(
-          padding: const EdgeInsets.all(16),
-          borderRadius: 24,
-          child: Row(
-            children: [
+        child: GestureDetector(
+          onTap: onEdit,
+          child: GlassCard(
+            padding: const EdgeInsets.all(16),
+            borderRadius: 24,
+            child: Row(
+              children: [
               Container(
                 width: 4,
                 height: 40,
@@ -100,11 +104,12 @@ class TodoListItem extends StatelessWidget {
                 ),
               ),
               TodoCheckbox(
-                isCompleted: isCompleted,
-                onTap: onToggle,
-                activeColor: categoryColor,
-              ),
-            ],
+                  isCompleted: isCompleted,
+                  onTap: onToggle,
+                  activeColor: categoryColor,
+                ),
+              ],
+            ),
           ),
         ),
       ),

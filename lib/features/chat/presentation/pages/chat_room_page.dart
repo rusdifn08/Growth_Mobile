@@ -5,7 +5,7 @@ import 'package:flutter_animate/flutter_animate.dart';
 import '../providers/chat_provider.dart';
 
 import 'dart:io';
-import 'package:emoji_picker_flutter/emoji_picker_flutter.dart';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:video_compress/video_compress.dart';
 import 'package:dio/dio.dart';
@@ -22,7 +22,6 @@ class ChatRoomPage extends ConsumerStatefulWidget {
 class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scrollController = ScrollController();
-  bool _showEmojiPicker = false;
   final FocusNode _focusNode = FocusNode();
 
   @override
@@ -30,7 +29,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
     super.initState();
     _focusNode.addListener(() {
       if (_focusNode.hasFocus) {
-        setState(() => _showEmojiPicker = false);
+        
       }
     });
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -166,7 +165,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
               CircleAvatar(
                 radius: 20,
                 backgroundColor: const Color(0xFF6B4EFF).withOpacity(0.1),
-                child: Text(widget.friend.username[0].toUpperCase(), style: const TextStyle(color: Color(0xFF6B4EFF), fontWeight: FontWeight.bold)),
+                backgroundImage: NetworkImage(widget.friend.avatarUrl ?? 'https://api.dicebear.com/7.x/avataaars/png?seed=${widget.friend.username}'),
               ),
               const SizedBox(width: 12),
               Column(
@@ -305,15 +304,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
             ),
           ),
           _buildBottomInput(),
-          if (_showEmojiPicker)
-            SizedBox(
-              height: 250,
-              child: EmojiPicker(
-                onEmojiSelected: (category, emoji) {
-                  _controller.text = _controller.text + emoji.emoji;
-                },
-              ),
-            ),
+          
         ],
       ),
     );
@@ -408,19 +399,7 @@ class _ChatRoomPageState extends ConsumerState<ChatRoomPage> {
                       onSubmitted: (val) => _sendMessage('text', val),
                     ),
                   ),
-                  IconButton(
-                    icon: Icon(_showEmojiPicker ? Icons.keyboard : Icons.emoji_emotions_outlined, color: Colors.grey),
-                    onPressed: () {
-                      setState(() {
-                        _showEmojiPicker = !_showEmojiPicker;
-                        if (_showEmojiPicker) {
-                          _focusNode.unfocus();
-                        } else {
-                          _focusNode.requestFocus();
-                        }
-                      });
-                    },
-                  ),
+                  
                 ],
               ),
             ),

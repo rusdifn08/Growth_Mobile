@@ -1,22 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/providers/auth_provider.dart';
 import '../../../../design_system/theme/app_colors.dart';
 
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    // Tunggu 3 detik, lalu navigasi ke halaman Login
+    // Tunggu 3 detik, lalu navigasi ke halaman Login atau Home
     Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) context.go('/login');
+      if (mounted) {
+        final authUser = ref.read(authProvider);
+        if (authUser != null) {
+          context.go('/home');
+        } else {
+          context.go('/login');
+        }
+      }
     });
   }
 

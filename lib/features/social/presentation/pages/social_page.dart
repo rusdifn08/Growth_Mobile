@@ -7,6 +7,7 @@ import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../../gamification/presentation/providers/user_stats_provider.dart';
 import '../../../gamification/data/models/user_stats_model.dart';
 import '../../../../core/network/api_client.dart';
+import '../providers/affinity_provider.dart';
 
 class SocialPage extends ConsumerStatefulWidget {
   const SocialPage({super.key});
@@ -60,7 +61,18 @@ class _SocialPageState extends ConsumerState<SocialPage> {
   @override
   Widget build(BuildContext context) {
     final userStats = ref.watch(userStatsProvider);
+    final affinityState = ref.watch(affinityProvider);
     final currentTier = TierData.getTierByLevel(userStats.tier);
+
+    // Compute slots
+    final accepted = affinityState.connections.where((c) => c.status == 'accepted').toList();
+    final partnerCount = accepted.where((c) => c.affinityType == 'partner').length;
+    final broCount = accepted.where((c) => c.affinityType == 'bro').length;
+    final bestieCount = accepted.where((c) => c.affinityType == 'bestie').length;
+    final confidantCount = accepted.where((c) => c.affinityType == 'confidant').length;
+    
+    // Pending requests
+    final pendingRequests = affinityState.connections.where((c) => c.status == 'pending' && c.receiverId == ref.read(affinityProvider.notifier).currentUserId).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -89,6 +101,46 @@ class _SocialPageState extends ConsumerState<SocialPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // --- Affinity Section ---
+                  const Text('Affinity Connections', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
+                  const SizedBox(height: 8),
+                  
+                  if (pendingRequests.isNotEmpty) ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      margin: const EdgeInsets.only(bottom: 16),
+                      decoration: BoxDecoration(color: Colors.orange.shade50, borderRadius: BorderRadius.circular(12)),
+                      child: Column(
+                        children: pendingRequests.map((req) => Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Request for ${req.affinityType}', style: const TextStyle(fontWeight: FontWeight.bold)),
+                            Row(
+                              children: [
+                                IconButton(icon: const Icon(Icons.check, color: Colors.green), onPressed: () => ref.read(affinityProvider.notifier).respondAffinity(req.id, 'accepted')),
+                                IconButton(icon: const Icon(Icons.close, color: Colors.red), onPressed: () => ref.read(affinityProvider.notifier).respondAffinity(req.id, 'rejected')),
+                              ]
+                            )
+                          ]
+                        )).toList(),
+                      )
+                    ),
+                  ],
+
+                  SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: Row(
+                      children: [
+                        _buildAffinitySlot('Partner', partnerCount, 1, Colors.pink),
+                        _buildAffinitySlot('Bros', broCount, 4, Colors.blue),
+                        _buildAffinitySlot('Besties', bestieCount, 4, Colors.purple),
+                        _buildAffinitySlot('Confidants', confidantCount, 5, Colors.teal),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 32),
+                  // ------------------------
+
                   const Text('Leaderboard', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
                   const SizedBox(height: 8),
                   const Text('Bersama mencapai target. Peringkat tertinggi di Basecamp!', style: TextStyle(color: Colors.grey)),
@@ -202,4 +254,24 @@ class _SocialPageState extends ConsumerState<SocialPage> {
       ),
     );
   }
+
+  Widget _buildAffinitySlot(String label, int current, int max, Color color) {
+    return Container(
+      margin: const EdgeInsets.only(right: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
+      child: Column(
+        children: [
+          Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: color)),
+          const SizedBox(height: 4),
+          Text('$current / $max', style: TextStyle(color: color.withOpacity(0.8), fontSize: 12)),
+        ],
+      ),
+    );
+  }
 }
+

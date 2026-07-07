@@ -42,7 +42,7 @@ class SettingsPage extends ConsumerWidget {
                   CircleAvatar(
                     radius: 36,
                     backgroundColor: Colors.white,
-                    backgroundImage: NetworkImage('https://api.dicebear.com/7.x/avataaars/png?seed=${user?.username ?? 'default'}'),
+                    backgroundImage: NetworkImage(user?.avatarUrl ?? 'https://api.dicebear.com/7.x/avataaars/png?seed=${user?.username ?? 'default'}'),
                   ),
                   const SizedBox(width: 16),
                   Expanded(
@@ -235,3 +235,4 @@ class SettingsPage extends ConsumerWidget {
     );
   }
 }
+

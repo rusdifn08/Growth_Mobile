@@ -8,6 +8,7 @@ class NeumorphicDashboardCard extends StatelessWidget {
   final Color baseColor;
   final List<Widget> items;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final bool showLiquidOrb;
 
   const NeumorphicDashboardCard({
@@ -17,6 +18,7 @@ class NeumorphicDashboardCard extends StatelessWidget {
     required this.baseColor,
     required this.items,
     this.onTap,
+    this.onLongPress,
     this.showLiquidOrb = false,
   });
 
@@ -24,6 +26,7 @@ class NeumorphicDashboardCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return GestureDetector(
       onTap: onTap,
+      onLongPress: onLongPress,
       child: Container(
         margin: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
         padding: const EdgeInsets.all(20),
@@ -143,17 +146,17 @@ class NeumorphicDashboardCard extends StatelessWidget {
                         Container(
                           width: constraints.maxWidth * progress.clamp(0.0, 1.0),
                           decoration: BoxDecoration(
-                            gradient: LinearGradient(
+                            gradient: const LinearGradient(
                               colors: [
-                                _getLiquidColor().withOpacity(0.5),
-                                _getLiquidColor(),
+                                Color(0xFFFFD700), // Very high contrast gold/yellow
+                                Color(0xFFFF3D00), // Vibrant orange-red
                               ],
                               begin: Alignment.centerLeft,
                               end: Alignment.centerRight,
                             ),
                             borderRadius: BorderRadius.circular(10),
                             boxShadow: [
-                              BoxShadow(color: _getLiquidColor().withOpacity(0.5), blurRadius: 6, offset: const Offset(0, 2)),
+                              BoxShadow(color: const Color(0xFFFFD700).withOpacity(0.5), blurRadius: 8, offset: const Offset(0, 2)),
                             ],
                           ),
                         ),
@@ -190,6 +193,7 @@ class DashboardListItem extends StatelessWidget {
   final String? subtitle;
   final bool isChecked;
   final bool showCheckbox;
+  final VoidCallback? onTap;
   
   const DashboardListItem({
     super.key,
@@ -197,13 +201,17 @@ class DashboardListItem extends StatelessWidget {
     this.subtitle,
     this.isChecked = false,
     this.showCheckbox = true,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12.0),
-      child: Row(
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8.0, horizontal: 4.0),
+        child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
@@ -253,6 +261,7 @@ class DashboardListItem extends StatelessWidget {
             )
           ]
         ],
+      ),
       ),
     );
   }

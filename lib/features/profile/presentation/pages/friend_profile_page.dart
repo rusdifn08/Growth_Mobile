@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
+import '../../../social/presentation/providers/affinity_provider.dart';
 
-class FriendProfilePage extends StatefulWidget {
+class FriendProfilePage extends ConsumerStatefulWidget {
   final Friend friend;
   const FriendProfilePage({super.key, required this.friend});
 
   @override
-  State<FriendProfilePage> createState() => _FriendProfilePageState();
+  ConsumerState<FriendProfilePage> createState() => _FriendProfilePageState();
 }
 
-class _FriendProfilePageState extends State<FriendProfilePage> {
+class _FriendProfilePageState extends ConsumerState<FriendProfilePage> {
   bool isLoading = true;
   List<dynamic> todos = [];
   List<dynamic> notes = [];
@@ -68,6 +70,15 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final affinityState = ref.watch(affinityProvider);
+    final isPartner = affinityState.connections.any((c) => 
+        (c.requesterId == widget.friend.id || c.receiverId == widget.friend.id) && 
+        c.affinityType == 'partner' && 
+        c.status == 'accepted');
+    
+    final currentAffinity = affinityState.connections.where((c) => 
+        c.requesterId == widget.friend.id || c.receiverId == widget.friend.id).firstOrNull;
+
     return Scaffold(
       backgroundColor: const Color(0xFFFFF7F2), // Peach background
       appBar: AppBar(
@@ -199,6 +210,68 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
                   else
                     ...habits.take(3).map((habit) => _buildHabitCard(habit)),
 
+                  const SizedBox(height: 16),
+                  
+                  // Affinity Connection UI
+                  if (currentAffinity == null) ...[
+                    const Text('Make Connection', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      children: [
+                        _buildRequestBtn('Partner', 'partner', Colors.pink),
+                        _buildRequestBtn('Bro', 'bro', Colors.blue),
+                        _buildRequestBtn('Bestie', 'bestie', Colors.purple),
+                        _buildRequestBtn('Confidant', 'confidant', Colors.teal),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                  ] else if (currentAffinity.status == 'pending') ...[
+                    Container(
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(
+                        color: Colors.orange.shade50,
+                        borderRadius: BorderRadius.circular(12),
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(Icons.pending_actions, color: Colors.orange),
+                          const SizedBox(width: 8),
+                          Text('Pending ${currentAffinity.affinityType} request', style: const TextStyle(fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(height: 24),
+                  ] else if (isPartner) ...[
+                    const Text('Partner Actions 💖', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        _buildActionBtn('💧 Drink Water', 'drink_water', Colors.blue),
+                        _buildActionBtn('💩 Poop', 'poop', Colors.brown),
+                        _buildActionBtn('🛌 Sleep', 'sleep', Colors.indigo),
+                        _buildActionBtn('💭 Thinking', 'thinking', Colors.pink),
+                      ],
+                    ),
+                    const SizedBox(height: 24),
+                  ],
+
+                  const Text('Active Jobs', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 16),
+                  if (isLoading)
+                    const Center(child: CircularProgressIndicator())
+                  else if (notes.isEmpty)
+                    const Center(
+                      child: Padding(
+                        padding: EdgeInsets.all(20.0),
+                        child: Text("No active jobs.", style: TextStyle(color: Colors.grey)),
+                      ),
+                    )
+                  else
+                    ...todos.take(3).map((todo) => _buildTodoCard(todo)),
+
                   const SizedBox(height: 24),
                   const Text('Recent Notes', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 16),
@@ -242,6 +315,45 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
         const SizedBox(height: 4),
         Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
       ],
+    );
+  }
+
+  Widget _buildRequestBtn(String label, String type, Color color) {
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: color.withOpacity(0.1),
+        foregroundColor: color,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      onPressed: () {
+        ref.read(affinityProvider.notifier).requestAffinity(widget.friend.id, type).then((success) {
+          if (success && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Request sent!')));
+          }
+        });
+      },
+      child: Text(label),
+    );
+  }
+
+  Widget _buildActionBtn(String label, String action, Color color) {
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: color,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      ),
+      onPressed: () {
+        ref.read(affinityProvider.notifier).sendInteraction(widget.friend.id, action).then((_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sent ping!')));
+          }
+        });
+      },
+      child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
     );
   }
 

@@ -237,7 +237,7 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with SingleTickerPr
               padding: const EdgeInsets.only(right: 16.0),
               child: CircleAvatar(
                 radius: 18,
-                backgroundImage: NetworkImage('https://api.dicebear.com/7.x/avataaars/png?seed=${user?.username ?? 'default'}'),
+                backgroundImage: NetworkImage(user?.avatarUrl ?? 'https://api.dicebear.com/7.x/avataaars/png?seed=${user?.username ?? 'default'}'),
                 backgroundColor: Colors.white,
               ),
             ),
@@ -435,3 +435,4 @@ class _ChatListPageState extends ConsumerState<ChatListPage> with SingleTickerPr
     );
   }
 }
+

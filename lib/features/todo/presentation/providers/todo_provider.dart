@@ -71,9 +71,28 @@ class TodoNotifier extends StateNotifier<List<Todo>> {
       state = [];
       return;
     }
-    final db = await DatabaseHelper.instance.database;
-    final List<Map<String, dynamic>> maps = await db.query('todos', where: 'user_id = ?', whereArgs: [userId]);
-    state = List.generate(maps.length, (i) => Todo.fromJson(maps[i]));
+    
+    // First try fetching from backend for source of truth
+    try {
+      final response = await ApiClient.dio.get('/todos/user/$userId');
+      final List<dynamic> data = response.data;
+      final List<Todo> backendTodos = data.map((json) => Todo.fromJson(json)).toList();
+      
+      // Update local DB to match backend
+      final db = await DatabaseHelper.instance.database;
+      await db.delete('todos', where: 'user_id = ?', whereArgs: [userId]);
+      for (final t in backendTodos) {
+        await db.insert('todos', t.toMap(), conflictAlgorithm: ConflictAlgorithm.replace);
+      }
+      
+      state = backendTodos;
+    } catch (e) {
+      print('Failed to fetch from backend: $e');
+      // Fallback to local DB
+      final db = await DatabaseHelper.instance.database;
+      final List<Map<String, dynamic>> maps = await db.query('todos', where: 'user_id = ?', whereArgs: [userId]);
+      state = List.generate(maps.length, (i) => Todo.fromJson(maps[i]));
+    }
   }
 
   Future<void> addTodo(Todo todo) async {
@@ -148,7 +167,48 @@ class TodoNotifier extends StateNotifier<List<Todo>> {
 
     // Sync with backend
     try {
-      await ApiClient.dio.put('/todos/$id');
+      await ApiClient.dio.patch('/todos/$id');
+    } catch (e) {
+      print('Backend sync failed: $e');
+    }
+  }
+
+  Future<void> updateTodo(String id, {required String title, required String subtitle, required String category, required Color color}) async {
+    final db = await DatabaseHelper.instance.database;
+    final oldTodo = state.firstWhere((t) => t.id == id);
+    
+    final newTodo = Todo(
+      id: id,
+      title: title,
+      subtitle: subtitle,
+      category: category,
+      color: color,
+      icon: oldTodo.icon,
+      isCompleted: oldTodo.isCompleted,
+      createdAt: oldTodo.createdAt,
+      userId: oldTodo.userId,
+    );
+
+    await db.update(
+      'todos',
+      newTodo.toMap(),
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+
+    state = [
+      for (final t in state)
+        if (t.id == id) newTodo else t
+    ];
+
+    try {
+      await ApiClient.dio.put('/todos/$id', data: {
+        'title': title,
+        'subtitle': subtitle,
+        'category': category,
+        'color': '#${color.value.toRadixString(16).substring(2)}',
+        'icon': newTodo.icon ?? '',
+      });
     } catch (e) {
       print('Backend sync failed: $e');
     }
