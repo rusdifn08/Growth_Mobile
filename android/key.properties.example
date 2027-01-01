@@ -1,0 +1,10 @@
+# Copy to android/key.properties (gitignored) for local signed release builds.
+# For GitHub Actions, set these as repository secrets:
+#   ANDROID_KEYSTORE_BASE64
+#   ANDROID_KEYSTORE_PASSWORD
+#   ANDROID_KEY_PASSWORD
+#   ANDROID_KEY_ALIAS
+storePassword=YOUR_KEYSTORE_PASSWORD
+keyPassword=YOUR_KEY_PASSWORD
+keyAlias=growth-release
+storeFile=upload-keystore.jks

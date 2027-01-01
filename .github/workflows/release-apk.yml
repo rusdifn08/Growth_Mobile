@@ -20,6 +20,16 @@ on:
         required: false
         default: 'https://rust-labs.onrender.com/api'
         type: string
+      publish_ota:
+        description: 'Publish new version to backend /api/system/version for in-app OTA'
+        required: false
+        default: false
+        type: boolean
+      is_mandatory:
+        description: 'Mark OTA update as mandatory (when publish_ota is enabled)'
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: write
@@ -38,26 +48,36 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Determine release tag and API URL
+      - name: Determine release tag, version code, and API URL
         id: meta
         shell: bash
         run: |
+          PUBSPEC_LINE=$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/version:\s*//')
+          PUBSPEC_VER=$(echo "$PUBSPEC_LINE" | sed -E 's/([^+[:space:]]+).*/\1/')
+          PUBSPEC_BUILD=$(echo "$PUBSPEC_LINE" | sed -nE 's/.*\+([0-9]+).*/\1/p')
+          if [[ -z "${PUBSPEC_BUILD}" ]]; then
+            PUBSPEC_BUILD="1"
+          fi
+
           if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ inputs.release_tag }}" ]]; then
             TAG="${{ inputs.release_tag }}"
           elif [[ "${{ github.ref_type }}" == "tag" ]]; then
             TAG="${{ github.ref_name }}"
           else
-            PUBSPEC_VER=$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/version:\s*([^+[:space:]]+).*/\1/')
             TAG="v${PUBSPEC_VER}"
           fi
+
           API_URL="${{ inputs.api_base_url }}"
           if [[ -z "${API_URL}" ]]; then
             API_URL="https://rust-labs.onrender.com/api"
           fi
+
           echo "RELEASE_TAG=${TAG}" >> "$GITHUB_ENV"
+          echo "VERSION_NAME=${PUBSPEC_VER}" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=${PUBSPEC_BUILD}" >> "$GITHUB_ENV"
           echo "API_BASE_URL=${API_URL}" >> "$GITHUB_ENV"
           echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "Prepared RELEASE_TAG=${TAG} API_BASE_URL=${API_URL}"
+          echo "Prepared RELEASE_TAG=${TAG} VERSION_NAME=${PUBSPEC_VER} VERSION_CODE=${PUBSPEC_BUILD} API_BASE_URL=${API_URL}"
 
       - name: Set up Java 17
         uses: actions/setup-java@v4
@@ -94,7 +114,7 @@ jobs:
         run: |
           yes | "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
 
-      - name: Configure optional release signing keystore
+      - name: Configure release signing keystore
         shell: bash
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -110,8 +130,10 @@ jobs:
           keyAlias=${KEY_ALIAS}
           storeFile=upload-keystore.jks
           EOF
+            echo "SIGNING_MODE=Production Release Keystore" >> "$GITHUB_ENV"
             echo "Release keystore configured from GitHub Secrets."
           else
+            echo "SIGNING_MODE=Debug Fallback" >> "$GITHUB_ENV"
             echo "No release keystore secrets found; Gradle will sign with debug keystore fallback."
           fi
 
@@ -132,7 +154,7 @@ jobs:
             --tree-shake-icons \
             --dart-define=API_BASE_URL="${API_BASE_URL}"
 
-      - name: Package split APKs, checksums, symbols, and release notes
+      - name: Verify APK signatures and package release assets
         shell: bash
         run: |
           set -euo pipefail
@@ -142,6 +164,16 @@ jobs:
           cp "${APK_DIR}/app-arm64-v8a-release.apk" "release-assets/GROWTH-${RELEASE_TAG}-arm64-v8a.apk"
           cp "${APK_DIR}/app-armeabi-v7a-release.apk" "release-assets/GROWTH-${RELEASE_TAG}-armeabi-v7a.apk"
           cp "${APK_DIR}/app-x86_64-release.apk" "release-assets/GROWTH-${RELEASE_TAG}-x86_64.apk"
+
+          APKSIGNER=$(find "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/build-tools" -name apksigner 2>/dev/null | sort -V | tail -n1 || true)
+          if [[ -n "$APKSIGNER" ]]; then
+            for apk in release-assets/*.apk; do
+              echo "=== Verifying signature: ${apk} ==="
+              "$APKSIGNER" verify --print-certs "$apk"
+            done
+          else
+            echo "apksigner not found; skipping signature inspection."
+          fi
 
           (
             cd release-assets
@@ -164,6 +196,8 @@ jobs:
 
           cat <<EOF > release-assets/release-notes.md
           ## GROWTH ${RELEASE_TAG} — Compressed Split APKs
+
+          **Signing Mode:** \`${SIGNING_MODE}\`
 
           Unduh APK sesuai arsitektur perangkat Android Anda:
 
@@ -197,6 +231,26 @@ jobs:
           files: |
             release-assets/*.apk
             release-assets/SHA256SUMS.txt
+
+      - name: Optionally publish OTA metadata to backend
+        if: inputs.publish_ota == true || vars.AUTO_PUBLISH_OTA == 'true'
+        shell: bash
+        env:
+          IS_MANDATORY: ${{ inputs.is_mandatory == true }}
+        run: |
+          set -euo pipefail
+          DOWNLOAD_URL="https://github.com/${{ github.repository }}/releases/download/${RELEASE_TAG}/GROWTH-${RELEASE_TAG}-arm64-v8a.apk"
+          PAYLOAD=$(jq -n \
+            --argjson version_code "${VERSION_CODE}" \
+            --arg version_name "${VERSION_NAME}" \
+            --arg download_url "${DOWNLOAD_URL}" \
+            --arg release_notes "GROWTH ${RELEASE_TAG} (${SIGNING_MODE})" \
+            --argjson is_mandatory "${IS_MANDATORY}" \
+            '{version_code: $version_code, version_name: $version_name, download_url: $download_url, release_notes: $release_notes, is_mandatory: $is_mandatory}')
+          echo "Publishing OTA metadata to ${API_BASE_URL}/system/version for code=${VERSION_CODE} name=${VERSION_NAME}"
+          curl -fsSL -X POST "${API_BASE_URL}/system/version" \
+            -H "Content-Type: application/json" \
+            -d "${PAYLOAD}"
 
       - name: Upload APK and debug symbols artifacts
         uses: actions/upload-artifact@v4
