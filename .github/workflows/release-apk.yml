@@ -1,0 +1,209 @@
+name: Release Compressed Split APKs
+
+on:
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag override (optional, defaults to v<pubspec version>)'
+        required: false
+        type: string
+      prerelease:
+        description: 'Mark release as pre-release'
+        required: false
+        default: false
+        type: boolean
+      api_base_url:
+        description: 'Backend API base URL baked into --dart-define=API_BASE_URL'
+        required: false
+        default: 'https://rust-labs.onrender.com/api'
+        type: string
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-apk-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-and-release:
+    name: Build Compressed Split APKs & Publish Release
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Determine release tag and API URL
+        id: meta
+        shell: bash
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && -n "${{ inputs.release_tag }}" ]]; then
+            TAG="${{ inputs.release_tag }}"
+          elif [[ "${{ github.ref_type }}" == "tag" ]]; then
+            TAG="${{ github.ref_name }}"
+          else
+            PUBSPEC_VER=$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/version:\s*([^+[:space:]]+).*/\1/')
+            TAG="v${PUBSPEC_VER}"
+          fi
+          API_URL="${{ inputs.api_base_url }}"
+          if [[ -z "${API_URL}" ]]; then
+            API_URL="https://rust-labs.onrender.com/api"
+          fi
+          echo "RELEASE_TAG=${TAG}" >> "$GITHUB_ENV"
+          echo "API_BASE_URL=${API_URL}" >> "$GITHUB_ENV"
+          echo "release_tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Prepared RELEASE_TAG=${TAG} API_BASE_URL=${API_URL}"
+
+      - name: Set up Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+          cache: 'gradle'
+
+      - name: Set up Flutter (stable)
+        uses: subosito/flutter-action@v2
+        with:
+          channel: 'stable'
+          cache: true
+
+      - name: Set up Rust toolchain with Android ABI targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,x86_64-linux-android
+
+      - name: Cache Cargo registry and build output
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry/index/
+            ~/.cargo/registry/cache/
+            ~/.cargo/git/db/
+            rust/target/
+          key: ${{ runner.os }}-cargo-android-${{ hashFiles('rust/Cargo.lock', 'rust/Cargo.toml') }}
+          restore-keys: |
+            ${{ runner.os }}-cargo-android-
+
+      - name: Accept Android SDK licenses
+        shell: bash
+        run: |
+          yes | "${ANDROID_SDK_ROOT:-$ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null 2>&1 || true
+
+      - name: Configure optional release signing keystore
+        shell: bash
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEYSTORE_PASS: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [[ -n "$KEYSTORE_B64" && -n "$KEYSTORE_PASS" && -n "$KEY_PASS" && -n "$KEY_ALIAS" ]]; then
+            echo "$KEYSTORE_B64" | base64 --decode > android/app/upload-keystore.jks
+            cat <<EOF > android/key.properties
+          storePassword=${KEYSTORE_PASS}
+          keyPassword=${KEY_PASS}
+          keyAlias=${KEY_ALIAS}
+          storeFile=upload-keystore.jks
+          EOF
+            echo "Release keystore configured from GitHub Secrets."
+          else
+            echo "No release keystore secrets found; Gradle will sign with debug keystore fallback."
+          fi
+
+      - name: Install Flutter dependencies
+        run: flutter pub get
+
+      - name: Run planner tests
+        run: flutter test test/planner
+
+      - name: Build compressed split-per-ABI release APKs
+        shell: bash
+        run: |
+          flutter build apk \
+            --release \
+            --split-per-abi \
+            --obfuscate \
+            --split-debug-info=build/app/outputs/symbols \
+            --tree-shake-icons \
+            --dart-define=API_BASE_URL="${API_BASE_URL}"
+
+      - name: Package split APKs, checksums, symbols, and release notes
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p release-assets
+          APK_DIR="build/app/outputs/flutter-apk"
+
+          cp "${APK_DIR}/app-arm64-v8a-release.apk" "release-assets/GROWTH-${RELEASE_TAG}-arm64-v8a.apk"
+          cp "${APK_DIR}/app-armeabi-v7a-release.apk" "release-assets/GROWTH-${RELEASE_TAG}-armeabi-v7a.apk"
+          cp "${APK_DIR}/app-x86_64-release.apk" "release-assets/GROWTH-${RELEASE_TAG}-x86_64.apk"
+
+          (
+            cd release-assets
+            sha256sum *.apk > SHA256SUMS.txt
+          )
+
+          if [[ -d "build/app/outputs/symbols" ]]; then
+            zip -r "release-assets/GROWTH-${RELEASE_TAG}-debug-symbols.zip" build/app/outputs/symbols > /dev/null
+          fi
+
+          size_mb() {
+            local bytes
+            bytes=$(stat -c%s "$1")
+            awk "BEGIN { printf \"%.2f MB\", ${bytes}/1048576 }"
+          }
+
+          ARM64_SIZE=$(size_mb "release-assets/GROWTH-${RELEASE_TAG}-arm64-v8a.apk")
+          ARMV7_SIZE=$(size_mb "release-assets/GROWTH-${RELEASE_TAG}-armeabi-v7a.apk")
+          X8664_SIZE=$(size_mb "release-assets/GROWTH-${RELEASE_TAG}-x86_64.apk")
+
+          cat <<EOF > release-assets/release-notes.md
+          ## GROWTH ${RELEASE_TAG} — Compressed Split APKs
+
+          Unduh APK sesuai arsitektur perangkat Android Anda:
+
+          | File APK | Arsitektur | Rekomendasi | Ukuran |
+          | :--- | :--- | :--- | :--- |
+          | \`GROWTH-${RELEASE_TAG}-arm64-v8a.apk\` | \`arm64-v8a\` | **Rekomendasi** untuk sebagian besar HP Android modern 64-bit | **${ARM64_SIZE}** |
+          | \`GROWTH-${RELEASE_TAG}-armeabi-v7a.apk\` | \`armeabi-v7a\` | HP Android 32-bit lama | **${ARMV7_SIZE}** |
+          | \`GROWTH-${RELEASE_TAG}-x86_64.apk\` | \`x86_64\` | Emulator / Chromebook x86_64 | **${X8664_SIZE}** |
+
+          ### Optimasi Kompresi yang Diterapkan
+          - Split APK per ABI (\`--split-per-abi\`: hanya membawa library native sesuai CPU perangkat)
+          - Kompresi native library (\`.so\`) via \`jniLibs.useLegacyPackaging = true\` (termasuk \`libflutter.so\`, \`libapp.so\`, dan Rust cdylib)
+          - R8 minification + resource shrinking (\`isMinifyEnabled = true\`, \`isShrinkResources = true\`, \`ndk.debugSymbolLevel = "NONE"\`)
+          - Dart obfuscation, split debug symbols, dan icon tree-shaking (\`--obfuscate --split-debug-info --tree-shake-icons\`)
+          - Rust release size optimization (\`opt-level = "z"\`, \`lto = true\`, \`codegen-units = 1\`, \`panic = "abort"\`, \`strip = "symbols"\`)
+
+          ### Verifikasi Integritas
+          Checksum tersedia pada lampiran \`SHA256SUMS.txt\`.
+          EOF
+
+          ls -lh release-assets/
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ env.RELEASE_TAG }}
+          name: GROWTH ${{ env.RELEASE_TAG }}
+          body_path: release-assets/release-notes.md
+          prerelease: ${{ inputs.prerelease == true }}
+          generate_release_notes: true
+          files: |
+            release-assets/*.apk
+            release-assets/SHA256SUMS.txt
+
+      - name: Upload APK and debug symbols artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: growth-apk-${{ env.RELEASE_TAG }}
+          retention-days: 30
+          path: |
+            release-assets/*.apk
+            release-assets/SHA256SUMS.txt
+            release-assets/*-debug-symbols.zip
