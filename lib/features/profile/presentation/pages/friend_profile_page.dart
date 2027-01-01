@@ -1,18 +1,20 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../chat/presentation/providers/chat_provider.dart';
+import '../../../social/presentation/providers/affinity_provider.dart';
 
-class FriendProfilePage extends StatefulWidget {
+class FriendProfilePage extends ConsumerStatefulWidget {
   final Friend friend;
   const FriendProfilePage({super.key, required this.friend});
 
   @override
-  State<FriendProfilePage> createState() => _FriendProfilePageState();
+  ConsumerState<FriendProfilePage> createState() => _FriendProfilePageState();
 }
 
-class _FriendProfilePageState extends State<FriendProfilePage> {
+class _FriendProfilePageState extends ConsumerState<FriendProfilePage> {
   bool isLoading = true;
   List<dynamic> todos = [];
   List<dynamic> notes = [];
@@ -68,6 +70,21 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final affinityState = ref.watch(affinityProvider);
+    final currentUserId = ref.read(affinityProvider.notifier).currentUserId;
+
+    // A connection involving this friend
+    final currentAffinity = affinityState.connections.where((c) =>
+        c.requesterId == widget.friend.id || c.receiverId == widget.friend.id).firstOrNull;
+
+    // I sent the request (waiting for their response)
+    final iSentRequest = currentAffinity?.requesterId == currentUserId && currentAffinity?.status == 'pending';
+    // They sent me a request (I can accept/decline)
+    final theyRequestedMe = currentAffinity?.receiverId == currentUserId && currentAffinity?.status == 'pending';
+
+    final isPartner = currentAffinity?.status == 'accepted' && currentAffinity?.affinityType == 'partner';
+    final isAccepted = currentAffinity?.status == 'accepted';
+
     return Scaffold(
       backgroundColor: const Color(0xFFFFF7F2), // Peach background
       appBar: AppBar(
@@ -170,6 +187,17 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // == AFFINITY SECTION (REDESIGNED) ==
+                  _buildAffinitySection(
+                    context,
+                    currentAffinity: currentAffinity,
+                    iSentRequest: iSentRequest,
+                    theyRequestedMe: theyRequestedMe,
+                    isPartner: isPartner,
+                    isAccepted: isAccepted,
+                  ),
+
+                  const SizedBox(height: 24),
                   const Text('Active Jobs', style: TextStyle(fontSize: 18, fontWeight: FontWeight.bold)),
                   const SizedBox(height: 16),
                   if (isLoading)
@@ -242,6 +270,264 @@ class _FriendProfilePageState extends State<FriendProfilePage> {
         const SizedBox(height: 4),
         Text(label, style: const TextStyle(fontSize: 12, color: Colors.grey)),
       ],
+    );
+  }
+
+  Widget _buildAffinitySection(
+    BuildContext context, {
+    required dynamic currentAffinity,
+    required bool iSentRequest,
+    required bool theyRequestedMe,
+    required bool isPartner,
+    required bool isAccepted,
+  }) {
+    final Map<String, Map<String, dynamic>> typeInfo = {
+      'partner':  {'label': 'Pasangan', 'emoji': '💑', 'color1': const Color(0xFFFF6B9D), 'color2': const Color(0xFFFF8E53)},
+      'bro':      {'label': 'Saudara',  'emoji': '🤝', 'color1': const Color(0xFF4776E6), 'color2': const Color(0xFF8E54E9)},
+      'bestie':   {'label': 'Sahabat',  'emoji': '👯', 'color1': const Color(0xFF11998E), 'color2': const Color(0xFF38EF7D)},
+      'confidant':{'label': 'Kepercayaan','emoji': '🤫','color1': const Color(0xFFB24592), 'color2': const Color(0xFFF15F79)},
+    };
+
+    if (currentAffinity == null) {
+      // No connection: show 4 type request buttons
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text('Buat Koneksi Afinitas', style: TextStyle(fontSize: 17, fontWeight: FontWeight.bold)),
+          const SizedBox(height: 4),
+          const Text('Pilih jenis hubungan spesial Anda', style: TextStyle(fontSize: 12, color: Colors.grey)),
+          const SizedBox(height: 12),
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 2.4,
+            children: typeInfo.entries.map((e) {
+              final info = e.value;
+              return GestureDetector(
+                onTap: () {
+                  ref.read(affinityProvider.notifier).requestAffinity(widget.friend.id, e.key).then((ok) {
+                    if (ok && context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Permintaan ${info['label']} terkirim! 🎉')));
+                    }
+                  });
+                },
+                child: Container(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [info['color1'] as Color, info['color2'] as Color]),
+                    borderRadius: BorderRadius.circular(16),
+                    boxShadow: [BoxShadow(color: (info['color1'] as Color).withOpacity(0.3), blurRadius: 8, offset: const Offset(0, 4))],
+                  ),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  child: Row(
+                    children: [
+                      Text(info['emoji'] as String, style: const TextStyle(fontSize: 22)),
+                      const SizedBox(width: 8),
+                      Text(info['label'] as String, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+                    ],
+                  ),
+                ),
+              );
+            }).toList(),
+          ),
+        ],
+      );
+    }
+
+    // Sent pending
+    if (iSentRequest) {
+      final info = typeInfo[currentAffinity.affinityType] ?? typeInfo['partner']!;
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [(info['color1'] as Color).withOpacity(0.15), (info['color2'] as Color).withOpacity(0.08)]),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: (info['color1'] as Color).withOpacity(0.4)),
+        ),
+        child: Row(
+          children: [
+            Text(info['emoji'] as String, style: const TextStyle(fontSize: 30)),
+            const SizedBox(width: 12),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Permintaan ${info['label']} Terkirim', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                const Text('Menunggu konfirmasi dari mereka...', style: TextStyle(color: Colors.grey, fontSize: 12)),
+              ],
+            ),
+            const Spacer(),
+            const Icon(Icons.hourglass_top_rounded, color: Colors.amber),
+          ],
+        ),
+      );
+    }
+
+    // Received pending — I can accept/decline
+    if (theyRequestedMe) {
+      final info = typeInfo[currentAffinity.affinityType] ?? typeInfo['partner']!;
+      return Container(
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(colors: [(info['color1'] as Color).withOpacity(0.2), (info['color2'] as Color).withOpacity(0.1)]),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: (info['color1'] as Color).withOpacity(0.5), width: 1.5),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Text(info['emoji'] as String, style: const TextStyle(fontSize: 28)),
+                const SizedBox(width: 10),
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Ingin menjadi ${info['label']} Anda!', style: const TextStyle(fontWeight: FontWeight.bold, fontSize: 14)),
+                    const Text('Terima atau tolak permintaan ini', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                  ],
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Expanded(
+                  child: OutlinedButton(
+                    onPressed: () => ref.read(affinityProvider.notifier).respondAffinity(currentAffinity.id, 'rejected'),
+                    style: OutlinedButton.styleFrom(foregroundColor: Colors.red, side: const BorderSide(color: Colors.red), shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12))),
+                    child: const Text('Tolak'),
+                  ),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: ElevatedButton(
+                    onPressed: () => ref.read(affinityProvider.notifier).respondAffinity(currentAffinity.id, 'accepted'),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: info['color1'] as Color,
+                      foregroundColor: Colors.white,
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+                    ),
+                    child: const Text('Terima 🎉'),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ),
+      );
+    }
+
+    // Accepted: show type badge + if partner, show Quick Actions
+    final info = typeInfo[currentAffinity.affinityType] ?? typeInfo['partner']!;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [info['color1'] as Color, info['color2'] as Color], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [BoxShadow(color: (info['color1'] as Color).withOpacity(0.4), blurRadius: 12, offset: const Offset(0, 6))],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Text(info['emoji'] as String, style: const TextStyle(fontSize: 28)),
+              const SizedBox(width: 10),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('${info['label']} Anda', style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                  const Text('Hubungan afinitas aktif ✨', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                ],
+              ),
+            ],
+          ),
+          if (isPartner) ...[
+            const SizedBox(height: 16),
+            const Text('Quick Actions 💖', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 13)),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                _quickActionBtn('💧', 'Minum Air', 'drink_water'),
+                _quickActionBtn('💩', 'Poop', 'poop'),
+                _quickActionBtn('🛌', 'Tidur', 'sleep'),
+                _quickActionBtn('💭', 'Thinking', 'thinking'),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _quickActionBtn(String emoji, String label, String action) {
+    return GestureDetector(
+      onTap: () {
+        ref.read(affinityProvider.notifier).sendInteraction(widget.friend.id, action).then((ok) {
+          if (ok) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$emoji Ping terkirim!')));
+          }
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.25),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white.withOpacity(0.4)),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(emoji, style: const TextStyle(fontSize: 16)),
+            const SizedBox(width: 4),
+            Text(label, style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRequestBtn(String label, String type, Color color) {
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: color.withOpacity(0.1),
+        foregroundColor: color,
+        elevation: 0,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      ),
+      onPressed: () {
+        ref.read(affinityProvider.notifier).requestAffinity(widget.friend.id, type).then((success) {
+          if (success && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Request sent!')));
+          }
+        });
+      },
+      child: Text(label),
+    );
+  }
+
+  Widget _buildActionBtn(String label, String action, Color color) {
+    return ElevatedButton(
+      style: ElevatedButton.styleFrom(
+        backgroundColor: color,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      ),
+      onPressed: () {
+        ref.read(affinityProvider.notifier).sendInteraction(widget.friend.id, action).then((_) {
+          if (mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Sent ping!')));
+          }
+        });
+      },
+      child: Text(label, style: const TextStyle(fontWeight: FontWeight.bold)),
     );
   }
 

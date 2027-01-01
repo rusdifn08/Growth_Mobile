@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../../../core/database/database_helper.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/utils/exp_animator.dart';
 import '../../data/models/user_stats_model.dart';
 
 final userStatsProvider = StateNotifierProvider<UserStatsNotifier, UserStats>((ref) {
@@ -81,6 +82,9 @@ class UserStatsNotifier extends StateNotifier<UserStats> {
       final db = await DatabaseHelper.instance.database;
       await db.update('user_stats', newStats.toJson(), where: 'id = ?', whereArgs: [userId]);
     }
+
+    // Trigger aesthetic EXP animation!
+    ExpAnimator.show(amount);
   }
 
   Future<void> useFreezeTicket() async {

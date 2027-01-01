@@ -106,6 +106,48 @@ class NotesNotifier extends StateNotifier<List<Note>> {
       _saveToCache(state);
     }
   }
+
+  Future<void> updateNote(String id, {required String title, required String content, required String date, required String tag, required Color color, String? deadline}) async {
+    final oldNote = state.firstWhere((n) => n.id == id);
+    final newNote = Note(
+      id: id,
+      title: title,
+      content: content,
+      date: date,
+      tag: tag,
+      color: color,
+      deadline: deadline,
+    );
+
+    state = state.map((n) => n.id == id ? newNote : n).toList();
+    _saveToCache(state);
+
+    try {
+      final hexColor = '#${color.value.toRadixString(16).substring(2)}';
+      await ApiClient.dio.put('/notes/$id', data: {
+        'title': title,
+        'content': content,
+        'date': date,
+        'tag': tag,
+        'color': hexColor,
+        'deadline': deadline,
+      });
+    } catch (e) {
+      debugPrint('Error updating note: $e');
+      // Revert if needed, but keeping optimistic update is fine
+    }
+  }
+
+  Future<void> deleteNote(String id) async {
+    state = state.where((n) => n.id != id).toList();
+    _saveToCache(state);
+
+    try {
+      await ApiClient.dio.delete('/notes/$id');
+    } catch (e) {
+      debugPrint('Error deleting note: $e');
+    }
+  }
 }
 
 final notesProvider = StateNotifierProvider<NotesNotifier, List<Note>>((ref) {

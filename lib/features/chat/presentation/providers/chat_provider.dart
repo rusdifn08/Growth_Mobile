@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
@@ -6,6 +7,7 @@ import 'package:uuid/uuid.dart';
 import '../../../../core/network/api_client.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../../core/network/local_database.dart';
+import '../../../../core/utils/interaction_animator.dart';
 import 'package:path_provider/path_provider.dart';
 
 class ChatMessage {
@@ -78,8 +80,8 @@ class Friend {
   final int exp;
 
   Friend({
-    required this.id, 
-    required this.username, 
+    required this.id,
+    required this.username,
     required this.status,
     this.avatarUrl,
     this.tier = 1,
@@ -106,16 +108,16 @@ class ChatState {
   final String? activeChatRoomId;
 
   ChatState({
-    this.friends = const [], 
-    this.currentMessages = const [], 
+    this.friends = const [],
+    this.currentMessages = const [],
     this.isLoading = false,
     this.unreadCount = 0,
     this.activeChatRoomId,
   });
 
   ChatState copyWith({
-    List<Friend>? friends, 
-    List<ChatMessage>? currentMessages, 
+    List<Friend>? friends,
+    List<ChatMessage>? currentMessages,
     bool? isLoading,
     int? unreadCount,
     String? activeChatRoomId,
@@ -132,6 +134,12 @@ class ChatState {
 
 class ChatNotifier extends StateNotifier<ChatState> {
   WebSocketChannel? _channel;
+  Timer? _reconnectTimer;
+  bool _isConnected = false;
+  bool _isConnecting = false;
+  bool _isDisposed = false;
+  int _reconnectAttempts = 0;
+  final List<Map<String, dynamic>> _pendingOutbound = [];
   final String? currentUserId;
 
   ChatNotifier(this.currentUserId) : super(ChatState()) {
@@ -150,9 +158,32 @@ class ChatNotifier extends StateNotifier<ChatState> {
   }
 
   void _connectWebSocket() {
+    if (_isDisposed || currentUserId == null || currentUserId!.isEmpty) return;
+    if (_isConnected || _isConnecting) return;
+
+    _isConnecting = true;
+    _reconnectTimer?.cancel();
+
+    final uri = ApiClient.websocketUri(currentUserId!);
+    debugPrint('Connecting chat WebSocket: $uri');
+
     _channel = WebSocketChannel.connect(
-      Uri.parse('ws://localhost:5050/api/ws/chat/$currentUserId'),
+      uri,
     );
+
+    _channel!.ready.then((_) {
+      if (_isDisposed) return;
+      _isConnected = true;
+      _isConnecting = false;
+      _reconnectAttempts = 0;
+      debugPrint('Chat WebSocket connected');
+      _flushPendingMessages();
+    }).catchError((error) {
+      debugPrint('WebSocket connect failed: $error');
+      _isConnected = false;
+      _isConnecting = false;
+      _scheduleReconnect();
+    });
 
     _channel!.stream.listen((message) async {
       final data = jsonDecode(message);
@@ -160,17 +191,82 @@ class ChatNotifier extends StateNotifier<ChatState> {
       await _handleIncomingMessage(newMsg);
     }, onError: (error) {
       debugPrint('WebSocket Error: $error');
+      _isConnected = false;
+      _isConnecting = false;
+      _scheduleReconnect();
+    }, onDone: () {
+      debugPrint('Chat WebSocket disconnected');
+      _isConnected = false;
+      _isConnecting = false;
+      _channel = null;
+      _scheduleReconnect();
     });
   }
 
+  void _scheduleReconnect() {
+    if (_isDisposed || currentUserId == null || currentUserId!.isEmpty) return;
+    if (_reconnectTimer?.isActive ?? false) return;
+
+    _reconnectAttempts++;
+    final delaySeconds = _reconnectAttempts >= 6 ? 30 : _reconnectAttempts * 2;
+    _reconnectTimer = Timer(Duration(seconds: delaySeconds), _connectWebSocket);
+  }
+
+  void _sendPayload(Map<String, dynamic> payload) {
+    if (_isConnected && _channel != null) {
+      _channel!.sink.add(jsonEncode(payload));
+      return;
+    }
+
+    _pendingOutbound.add(payload);
+    _connectWebSocket();
+  }
+
+  void _flushPendingMessages() {
+    if (!_isConnected || _channel == null || _pendingOutbound.isEmpty) return;
+
+    final pending = List<Map<String, dynamic>>.from(_pendingOutbound);
+    _pendingOutbound.clear();
+
+    for (final payload in pending) {
+      _channel!.sink.add(jsonEncode(payload));
+    }
+  }
+
   Future<void> _handleIncomingMessage(ChatMessage newMsg) async {
+    // Check for affinity interaction
+    if (newMsg.messageType == 'affinity_interaction') {
+      InteractionAnimator.showInteraction(newMsg.content);
+      return;
+    }
+
+    // Check for affinity request
+    if (newMsg.messageType == 'affinity_request') {
+      // Trigger refresh of affinities if we want
+      // For a quick MVP, we could just show a snackbar or ignore until they open page
+      return;
+    }
+
     if (newMsg.messageType == 'read_receipt') {
       final msgId = newMsg.content;
+      await LocalDatabase.instance.updateMessageReadStatus(msgId, true);
       if (mounted) {
         state = state.copyWith(
-          currentMessages: state.currentMessages.map((m) => m.id == msgId ? m.copyWith(isRead: true) : m).toList(),
+          currentMessages: state.currentMessages
+              .map((m) => m.id == msgId ? m.copyWith(isRead: true) : m)
+              .toList(),
         );
       }
+      return;
+    }
+
+    if (newMsg.messageType == 'delivery_ack') {
+      debugPrint('Chat delivery ack: ${newMsg.content}');
+      return;
+    }
+
+    if (newMsg.messageType == 'error') {
+      debugPrint('Chat backend error: ${newMsg.content}');
       return;
     }
 
@@ -188,9 +284,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
         final savePath = '${appDir.path}/$fileName';
 
         await ApiClient.dio.download(finalMsg.content, savePath);
-        
+
         finalMsg = finalMsg.copyWith(localFilePath: savePath);
-        await LocalDatabase.instance.updateMessageLocalPath(finalMsg.id, savePath);
+        await LocalDatabase.instance
+            .updateMessageLocalPath(finalMsg.id, savePath);
       } catch (e) {
         debugPrint('Media download error: $e');
       }
@@ -198,8 +295,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
     // 3. Update UI state
     if (!mounted) return;
-    if (state.activeChatRoomId == finalMsg.senderId || state.activeChatRoomId == finalMsg.receiverId) {
-      state = state.copyWith(currentMessages: [...state.currentMessages, finalMsg]);
+    if (state.activeChatRoomId == finalMsg.senderId ||
+        state.activeChatRoomId == finalMsg.receiverId) {
+      state =
+          state.copyWith(currentMessages: [...state.currentMessages, finalMsg]);
       // If we are actively in the chat, send read receipt automatically
       if (state.activeChatRoomId == finalMsg.senderId) {
         markMessageAsRead(finalMsg.id, finalMsg.senderId);
@@ -210,7 +309,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
   }
 
   void markMessageAsRead(String msgId, String senderId) {
-    if (currentUserId == null || _channel == null) return;
+    if (currentUserId == null) return;
     final receipt = {
       'id': const Uuid().v4(),
       'sender_id': currentUserId,
@@ -218,7 +317,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       'content': msgId,
       'message_type': 'read_receipt',
     };
-    _channel!.sink.add(jsonEncode(receipt));
+    _sendPayload(receipt);
   }
 
   Future<void> fetchFriends() async {
@@ -238,8 +337,14 @@ class ChatNotifier extends StateNotifier<ChatState> {
       if (mounted) {
         state = state.copyWith(
           friends: [
-            Friend(id: '00000000-0000-0000-0000-000000000002', username: 'Sarah Designer', status: 'accepted'),
-            Friend(id: '00000000-0000-0000-0000-000000000003', username: 'Alex Developer', status: 'accepted'),
+            Friend(
+                id: '00000000-0000-0000-0000-000000000002',
+                username: 'Sarah Designer',
+                status: 'accepted'),
+            Friend(
+                id: '00000000-0000-0000-0000-000000000003',
+                username: 'Alex Developer',
+                status: 'accepted'),
           ],
           isLoading: false,
         );
@@ -249,11 +354,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   Future<void> loadChatHistory(String friendId) async {
     if (currentUserId == null || !mounted) return;
-    
+
     // 1. Load from local SQLite instantly
     try {
-      final localData = await LocalDatabase.instance.getMessages(currentUserId!, friendId);
-      final localMessages = localData.map((e) => ChatMessage.fromJson(e)).toList();
+      final localData =
+          await LocalDatabase.instance.getMessages(currentUserId!, friendId);
+      final localMessages =
+          localData.map((e) => ChatMessage.fromJson(e)).toList();
       if (mounted) state = state.copyWith(currentMessages: localMessages);
     } catch (e) {
       debugPrint('Error loading local history: $e');
@@ -261,10 +368,11 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
     // 2. Fetch from backend and sync
     try {
-      final response = await ApiClient.dio.get('/chat/history/$currentUserId/$friendId');
+      final response =
+          await ApiClient.dio.get('/chat/history/$currentUserId/$friendId');
       final List<dynamic> data = response.data;
       final serverMessages = data.map((e) => ChatMessage.fromJson(e)).toList();
-      
+
       // Update DB and UI
       for (var sMsg in serverMessages) {
         // Simple sync: check if exists in UI state, if not, insert
@@ -273,11 +381,14 @@ class ChatNotifier extends StateNotifier<ChatState> {
           await _handleIncomingMessage(sMsg);
         }
       }
-      
+
       // Reload from local to get updated paths
-      final updatedData = await LocalDatabase.instance.getMessages(currentUserId!, friendId);
+      final updatedData =
+          await LocalDatabase.instance.getMessages(currentUserId!, friendId);
       if (mounted) {
-        state = state.copyWith(currentMessages: updatedData.map((e) => ChatMessage.fromJson(e)).toList());
+        state = state.copyWith(
+            currentMessages:
+                updatedData.map((e) => ChatMessage.fromJson(e)).toList());
         // Send read receipts for any unread messages we just loaded
         for (var msg in state.currentMessages) {
           if (msg.receiverId == currentUserId && !msg.isRead) {
@@ -294,10 +405,10 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   void sendMessage(String friendId, String content, String type) {
     if (currentUserId == null) return;
-    
+
     // Generate UUID v4 for the message
     final msgId = const Uuid().v4();
-    
+
     final msg = {
       'id': msgId,
       'sender_id': currentUserId,
@@ -305,7 +416,7 @@ class ChatNotifier extends StateNotifier<ChatState> {
       'content': content,
       'message_type': type,
     };
-    
+
     // 1. Add to local UI & DB
     final localMsg = ChatMessage(
       id: msgId,
@@ -315,13 +426,12 @@ class ChatNotifier extends StateNotifier<ChatState> {
       messageType: type,
       createdAt: DateTime.now().toIso8601String(),
     );
-    state = state.copyWith(currentMessages: [...state.currentMessages, localMsg]);
+    state =
+        state.copyWith(currentMessages: [...state.currentMessages, localMsg]);
     LocalDatabase.instance.insertMessage(localMsg.toMap());
 
-    // 2. Send via WebSocket
-    if (_channel != null) {
-      _channel!.sink.add(jsonEncode(msg));
-    }
+    // 2. Send via WebSocket; queue it if the socket is reconnecting.
+    _sendPayload(msg);
   }
 
   Future<void> deleteHistory(String friendId) async {
@@ -347,7 +457,8 @@ class ChatNotifier extends StateNotifier<ChatState> {
       await LocalDatabase.instance.deleteSingleMessage(msgId);
       // 2. Update UI
       state = state.copyWith(
-        currentMessages: state.currentMessages.where((msg) => msg.id != msgId).toList(),
+        currentMessages:
+            state.currentMessages.where((msg) => msg.id != msgId).toList(),
       );
       // 3. Delete remote
       await ApiClient.dio.delete('/chat/message/$msgId');
@@ -385,10 +496,13 @@ class ChatNotifier extends StateNotifier<ChatState> {
 
   @override
   void dispose() {
+    _isDisposed = true;
+    _reconnectTimer?.cancel();
     _channel?.sink.close();
     super.dispose();
   }
 }
+
 final chatProvider = StateNotifierProvider<ChatNotifier, ChatState>((ref) {
   final user = ref.watch(authProvider);
   return ChatNotifier(user?.id);

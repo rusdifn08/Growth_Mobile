@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import '../utils/exp_animator.dart';
 import '../../features/auth/presentation/pages/splash_screen.dart';
 import '../../features/auth/presentation/pages/login_page.dart';
 import '../../features/auth/presentation/pages/register_page.dart';
@@ -20,9 +21,13 @@ import '../../features/money/presentation/pages/money_page.dart';
 import '../../features/profile/presentation/pages/profile_page.dart';
 import '../../features/profile/presentation/pages/friend_profile_page.dart';
 import '../../features/gamification/presentation/pages/shop_page.dart';
+import '../../features/gamification/presentation/pages/quests_page.dart';
+import '../../features/social/presentation/pages/squads_page.dart';
 import '../../features/home/presentation/pages/kpi_dashboard_page.dart';
+import '../../features/social/presentation/pages/affinity_page.dart';
 
 final appRouter = GoRouter(
+  navigatorKey: ExpAnimator.navigatorKey,
   initialLocation: '/splash',
   routes: [
     GoRoute(path: '/splash', builder: (context, state) => const SplashScreen()),
@@ -68,6 +73,9 @@ final appRouter = GoRouter(
     GoRoute(path: '/social', builder: (context, state) => const SocialPage()),
     GoRoute(path: '/money', builder: (context, state) => const MoneyPage()),
     GoRoute(path: '/shop', builder: (context, state) => const ShopPage()),
-    GoRoute(path: '/kpi', builder: (context, state) => const KpiDashboardPage()),
+    GoRoute(path: '/quests', builder: (context, state) => const QuestsPage()),
+    GoRoute(path: '/squads', builder: (context, state) => const SquadsPage()),
+    GoRoute(path: '/kpi_dashboard', builder: (context, state) => const KpiDashboardPage()),
+    GoRoute(path: '/affinity', builder: (context, state) => const AffinityPage()),
   ],
 );

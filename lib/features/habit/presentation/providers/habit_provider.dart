@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:sqflite/sqflite.dart';
+import '../../../../core/network/api_client.dart';
 import '../../../../core/database/database_helper.dart';
 import '../../../../core/providers/auth_provider.dart';
 import '../../../gamification/presentation/providers/user_stats_provider.dart';
@@ -88,6 +89,7 @@ class HabitNotifier extends StateNotifier<List<Habit>> {
     _loadFromDB();
   }
 
+
   Future<void> _loadFromDB() async {
     if (userId == null) {
       state = [];
@@ -131,7 +133,22 @@ class HabitNotifier extends StateNotifier<List<Habit>> {
     );
     await db.insert('habits', habitWithUser.toMap());
     state = [...state, habitWithUser];
+    // Sync with backend
+    try {
+      await ApiClient.dio.post('/habits', data: {
+        'user_id': userId,
+        'title': habitWithUser.title,
+        'subtitle': habitWithUser.description ?? '',
+        'category': habitWithUser.category,
+        'target_days': habitWithUser.frequencyTarget ?? 7,
+        'color': '#${habitWithUser.color.value.toRadixString(16).substring(2)}',
+        'icon': habitWithUser.iconName,
+      });
+    } catch (e) {
+      print('Backend sync failed: $e');
+    }
   }
+
 
   Future<void> toggleHabit(String id) async {
     final habit = state.firstWhere((h) => h.id == id);
@@ -162,8 +179,60 @@ class HabitNotifier extends StateNotifier<List<Habit>> {
     await db.update('habits', {'streak': newStreak}, where: 'id = ?', whereArgs: [id]);
     
     _loadFromDB();
+    
+    // Sync with backend
+    try {
+      await ApiClient.dio.patch('/habits/$id');
+    } catch (e) {
+      print('Backend sync failed: $e');
+    }
   }
+
   
+  
+  Future<void> updateHabit(String id, {required String title, required String description, required String category, required Color color, required String iconName}) async {
+    final db = await DatabaseHelper.instance.database;
+    final habit = state.firstWhere((h) => h.id == id);
+    
+    await db.update('habits', {
+      'title': title,
+      'description': description,
+      'category': category,
+      'color': '#${color.value.toRadixString(16).substring(2)}',
+      'iconName': iconName,
+    }, where: 'id = ?', whereArgs: [id]);
+    
+    _loadFromDB();
+    
+    // Sync with backend
+    try {
+      await ApiClient.dio.put('/habits/$id', data: {
+        'title': title,
+        'subtitle': description,
+        'category': category,
+        'target_days': habit.frequencyTarget ?? 7,
+        'color': '#${color.value.toRadixString(16).substring(2)}',
+        'icon': iconName,
+      });
+    } catch (e) {
+      print('Backend sync failed: $e');
+    }
+  }
+
+  Future<void> deleteHabit(String id) async {
+    final db = await DatabaseHelper.instance.database;
+    await db.delete('habits', where: 'id = ?', whereArgs: [id]);
+    await db.delete('habit_logs', where: 'habit_id = ?', whereArgs: [id]);
+    _loadFromDB();
+    
+    // Sync with backend
+    try {
+      await ApiClient.dio.delete('/habits/$id');
+    } catch (e) {
+      print('Backend sync failed: $e');
+    }
+  }
+
   Future<Map<String, double>> getWeeklyCompletionRate(DateTime startOfWeek, DateTime endOfWeek) async {
     if (userId == null) return {};
     final db = await DatabaseHelper.instance.database;

@@ -7,6 +7,7 @@ class ClayInput extends StatelessWidget {
   final IconData icon;
   final bool obscureText;
   final TextEditingController? controller;
+  final Widget? suffixIcon;
 
   const ClayInput({
     super.key,
@@ -14,6 +15,7 @@ class ClayInput extends StatelessWidget {
     required this.icon,
     this.obscureText = false,
     this.controller,
+    this.suffixIcon,
   });
 
   @override
@@ -34,6 +36,7 @@ class ClayInput extends StatelessWidget {
             hintText: hintText,
             hintStyle: const TextStyle(color: AppColors.textMuted),
             icon: Icon(icon, color: AppColors.primaryLight),
+            suffixIcon: suffixIcon,
           ),
           style: const TextStyle(color: AppColors.textMain),
         ),

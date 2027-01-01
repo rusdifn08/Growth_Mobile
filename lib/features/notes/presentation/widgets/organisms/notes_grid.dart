@@ -5,8 +5,9 @@ import '../molecules/compact_note_card.dart';
 class NotesGrid extends StatelessWidget {
   final List<Map<String, dynamic>> notes;
   final bool isGrid;
+  final Function(String)? onNoteTap;
 
-  const NotesGrid({super.key, required this.notes, this.isGrid = true});
+  const NotesGrid({super.key, required this.notes, this.isGrid = true, this.onNoteTap});
 
   @override
   Widget build(BuildContext context) {
@@ -27,7 +28,7 @@ class NotesGrid extends StatelessWidget {
                 tagLabel: note['tag'],
                 tagColor: Color(note['color']),
                 deadline: note['deadline'],
-                onTap: () {},
+                onTap: () { if (onNoteTap != null) onNoteTap!(note['id']); },
               ).animate().fadeIn(delay: (200 + (index * 50)).ms).slideX(begin: 0.1, end: 0),
             );
           }).toList(),
@@ -66,7 +67,7 @@ class NotesGrid extends StatelessWidget {
                     tagLabel: note['tag'],
                     tagColor: Color(note['color']),
                     deadline: note['deadline'],
-                    onTap: () {},
+                    onTap: () { if (onNoteTap != null) onNoteTap!(note['id']); },
                   ).animate().fadeIn(delay: (200 + (index * 100)).ms).slideY(begin: 0.1, end: 0),
                 );
               }).toList(),
@@ -87,7 +88,7 @@ class NotesGrid extends StatelessWidget {
                     tagLabel: note['tag'],
                     tagColor: Color(note['color']),
                     deadline: note['deadline'],
-                    onTap: () {},
+                    onTap: () { if (onNoteTap != null) onNoteTap!(note['id']); },
                   ).animate().fadeIn(delay: (300 + (index * 100)).ms).slideY(begin: 0.1, end: 0),
                 );
               }).toList(),

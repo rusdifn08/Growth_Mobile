@@ -7,6 +7,7 @@ import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../../gamification/presentation/providers/user_stats_provider.dart';
 import '../../../gamification/data/models/user_stats_model.dart';
 import '../../../../core/network/api_client.dart';
+import '../providers/affinity_provider.dart';
 
 class SocialPage extends ConsumerStatefulWidget {
   const SocialPage({super.key});
@@ -60,7 +61,18 @@ class _SocialPageState extends ConsumerState<SocialPage> {
   @override
   Widget build(BuildContext context) {
     final userStats = ref.watch(userStatsProvider);
+    final affinityState = ref.watch(affinityProvider);
     final currentTier = TierData.getTierByLevel(userStats.tier);
+
+    // Compute slots
+    final accepted = affinityState.connections.where((c) => c.status == 'accepted').toList();
+    final partnerCount = accepted.where((c) => c.affinityType == 'partner').length;
+    final broCount = accepted.where((c) => c.affinityType == 'bro').length;
+    final bestieCount = accepted.where((c) => c.affinityType == 'bestie').length;
+    final confidantCount = accepted.where((c) => c.affinityType == 'confidant').length;
+    
+    // Pending requests
+    final pendingRequests = affinityState.connections.where((c) => c.status == 'pending' && c.receiverId == ref.read(affinityProvider.notifier).currentUserId).toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F9FA),
@@ -89,6 +101,53 @@ class _SocialPageState extends ConsumerState<SocialPage> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  // --- Affinity Section Banner ---
+                  GestureDetector(
+                    onTap: () => context.push('/affinity'),
+                    child: Container(
+                      padding: const EdgeInsets.all(20),
+                      decoration: BoxDecoration(
+                        gradient: const LinearGradient(
+                          colors: [Color(0xFF8B5CF6), Color(0xFFEC4899)],
+                          begin: Alignment.topLeft,
+                          end: Alignment.bottomRight,
+                        ),
+                        borderRadius: BorderRadius.circular(24),
+                        boxShadow: [BoxShadow(color: const Color(0xFF8B5CF6).withOpacity(0.4), blurRadius: 16, offset: const Offset(0, 6))],
+                      ),
+                      child: Row(
+                        children: [
+                          const Text('🌟', style: TextStyle(fontSize: 36)),
+                          const SizedBox(width: 16),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text('Affinity Connections', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 16)),
+                              const Text('Pasangan · Saudara · Sahabat · Kepercayaan', style: TextStyle(color: Colors.white70, fontSize: 11)),
+                              if (pendingRequests.isNotEmpty)
+                                Container(
+                                  margin: const EdgeInsets.only(top: 6),
+                                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                                  decoration: BoxDecoration(
+                                    color: Colors.amber,
+                                    borderRadius: BorderRadius.circular(20),
+                                  ),
+                                  child: Text(
+                                    '${pendingRequests.length} permintaan masuk!',
+                                    style: const TextStyle(color: Colors.black87, fontWeight: FontWeight.bold, fontSize: 11),
+                                  ),
+                                ),
+                            ],
+                          ),
+                          const Spacer(),
+                          const Icon(Icons.arrow_forward_ios_rounded, color: Colors.white70, size: 18),
+                        ],
+                      ),
+                    ),
+                  ).animate().fadeIn(duration: 400.ms).slideY(begin: 0.1, end: 0),
+                  const SizedBox(height: 32),
+                  // ----------------------------
+
                   const Text('Leaderboard', style: TextStyle(fontSize: 24, fontWeight: FontWeight.bold, color: Colors.black87)),
                   const SizedBox(height: 8),
                   const Text('Bersama mencapai target. Peringkat tertinggi di Basecamp!', style: TextStyle(color: Colors.grey)),
@@ -202,4 +261,24 @@ class _SocialPageState extends ConsumerState<SocialPage> {
       ),
     );
   }
+
+  Widget _buildAffinitySlot(String label, int current, int max, Color color) {
+    return Container(
+      margin: const EdgeInsets.only(right: 12),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+      decoration: BoxDecoration(
+        color: color.withOpacity(0.1),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: color.withOpacity(0.3)),
+      ),
+      child: Column(
+        children: [
+          Text(label, style: TextStyle(fontWeight: FontWeight.bold, color: color)),
+          const SizedBox(height: 4),
+          Text('$current / $max', style: TextStyle(color: color.withOpacity(0.8), fontSize: 12)),
+        ],
+      ),
+    );
+  }
 }
+

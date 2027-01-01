@@ -11,6 +11,7 @@ import '../../../money/presentation/pages/money_page.dart';
 import '../../../notes/presentation/pages/notes_page.dart';
 import '../../../chat/presentation/pages/chat_list_page.dart';
 import '../../../settings/presentation/pages/settings_page.dart';
+import '../../../../design_system/theme/app_colors.dart';
 
 import '../../../chat/presentation/providers/chat_provider.dart';
 import '../../../../core/providers/nav_provider.dart';
@@ -105,8 +106,19 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
           curve: Curves.easeOutQuint,
           padding: EdgeInsets.symmetric(horizontal: isSelected ? 12.0 : 8.0, vertical: 8.0),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF6B4EFF).withValues(alpha: 0.15) : Colors.transparent,
+            color: isSelected ? AppColors.primary.withOpacity(0.15) : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
+            border: isSelected 
+                ? const Border(top: BorderSide(color: AppColors.primary, width: 3)) 
+                : null,
+            boxShadow: isSelected ? [
+              BoxShadow(
+                color: AppColors.primary.withOpacity(0.2),
+                blurRadius: 10,
+                spreadRadius: -2,
+                offset: const Offset(0, -2), // Glow upward
+              )
+            ] : null,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -117,7 +129,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 curve: Curves.elasticOut,
                 child: Icon(
                   icon,
-                  color: isSelected ? const Color(0xFF6B4EFF) : Colors.grey.shade400,
+                  color: isSelected ? AppColors.primary : Colors.grey.shade400,
                   size: 26,
                 ),
               ),
@@ -126,7 +138,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 Text(
                   label,
                   style: const TextStyle(
-                    color: Color(0xFF6B4EFF),
+                    color: AppColors.primary,
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                   ),
@@ -154,8 +166,19 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
           curve: Curves.easeOutQuint,
           padding: EdgeInsets.symmetric(horizontal: isSelected ? 12.0 : 8.0, vertical: 8.0),
           decoration: BoxDecoration(
-            color: isSelected ? const Color(0xFF6B4EFF).withValues(alpha: 0.15) : Colors.transparent,
+            color: isSelected ? AppColors.primary.withOpacity(0.15) : Colors.transparent,
             borderRadius: BorderRadius.circular(20),
+            border: isSelected 
+                ? const Border(top: BorderSide(color: AppColors.primary, width: 3)) 
+                : null,
+            boxShadow: isSelected ? [
+              BoxShadow(
+                color: AppColors.primary.withOpacity(0.2),
+                blurRadius: 10,
+                spreadRadius: -2,
+                offset: const Offset(0, -2), // Glow upward
+              )
+            ] : null,
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -171,7 +194,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                   offset: const Offset(4, -4),
                   child: Icon(
                     icon,
-                    color: isSelected ? const Color(0xFF6B4EFF) : Colors.grey.shade400,
+                    color: isSelected ? AppColors.primary : Colors.grey.shade400,
                     size: 26,
                   ),
                 ),
@@ -181,7 +204,7 @@ class _MainLayoutState extends ConsumerState<MainLayout> {
                 Text(
                   label,
                   style: const TextStyle(
-                    color: Color(0xFF6B4EFF),
+                    color: AppColors.primary,
                     fontSize: 10,
                     fontWeight: FontWeight.bold,
                   ),

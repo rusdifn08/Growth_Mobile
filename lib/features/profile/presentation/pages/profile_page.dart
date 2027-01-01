@@ -9,7 +9,7 @@ import '../../../../core/network/api_client.dart';
 import 'package:dio/dio.dart';
 import '../../../gamification/presentation/providers/user_stats_provider.dart';
 import '../../../gamification/data/models/user_stats_model.dart';
-import '../../../gamification/presentation/providers/achievement_provider.dart';
+import '../../../gamification/presentation/providers/badges_provider.dart';
 import '../../../gamification/data/models/achievement_model.dart';
 
 import 'package:file_picker/file_picker.dart';
@@ -230,6 +230,20 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
     );
   }
 
+  IconData _getIconForBadge(String iconStr) {
+    if (iconStr.contains('ðŸ')) return Icons.emoji_events; // fallback for corrupted
+    switch (iconStr) {
+      case '🏆': return Icons.emoji_events;
+      case '🔥': return Icons.local_fire_department;
+      case '🛡️': return Icons.shield;
+      case '🌟': return Icons.star;
+      case '🎯': return Icons.track_changes;
+      case '👑': return Icons.workspace_premium;
+      case '😴': return Icons.bedtime;
+      default: return Icons.military_tech;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final user = ref.watch(authProvider);
@@ -353,7 +367,7 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                                     color: Colors.white,
                                     shape: BoxShape.circle,
                                   ),
-                                  child: const Text('💤', style: TextStyle(fontSize: 24)),
+                                  child: const Icon(Icons.bedtime, color: Colors.blue, size: 24),
                                 ).animate().shake(duration: 1.seconds, hz: 4),
                               ),
                           ],
@@ -453,76 +467,80 @@ class _ProfilePageState extends ConsumerState<ProfilePage> {
                       ),
                       Consumer(
                         builder: (context, ref, _) {
-                          final achievements = ref.watch(achievementProvider);
+                          final user = ref.watch(authProvider);
+                          if (user == null) return const SizedBox();
                           
-                          // Trigger evaluation when this widget builds
-                          Future.microtask(() => ref.read(achievementProvider.notifier).evaluateAchievements());
+                          final badgesState = ref.watch(badgesProvider(user.id));
+                          
+                          return badgesState.when(
+                            data: (badges) {
+                              if (badges.isEmpty) {
+                                return Container(
+                                  width: double.infinity,
+                                  padding: const EdgeInsets.all(24),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white.withOpacity(0.5),
+                                    borderRadius: BorderRadius.circular(24),
+                                    border: Border.all(color: Colors.white),
+                                  ),
+                                  child: Column(
+                                    children: const [
+                                      Icon(Icons.military_tech, size: 48, color: Colors.grey),
+                                      SizedBox(height: 8),
+                                      Text('Belum ada lencana.', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
+                                      Text('Selesaikan misi untuk mulai mengoleksi!', style: TextStyle(color: Colors.grey, fontSize: 12)),
+                                    ],
+                                  ),
+                                );
+                              }
 
-                          if (achievements.isEmpty) {
-                            return Container(
-                              width: double.infinity,
-                              padding: const EdgeInsets.all(24),
-                              decoration: BoxDecoration(
-                                color: Colors.white.withOpacity(0.5),
-                                borderRadius: BorderRadius.circular(24),
-                                border: Border.all(color: Colors.white),
-                              ),
-                              child: const Column(
-                                children: [
-                                  Icon(Icons.military_tech, size: 48, color: Colors.grey),
-                                  SizedBox(height: 8),
-                                  Text('Belum ada lencana.', style: TextStyle(color: Colors.grey, fontWeight: FontWeight.bold)),
-                                  Text('Selesaikan aktivitas untuk mulai mengoleksi!', style: TextStyle(color: Colors.grey, fontSize: 12)),
-                                ],
-                              ),
-                            );
-                          }
-
-                          return GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            padding: EdgeInsets.zero,
-                            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 3,
-                              mainAxisSpacing: 16,
-                              crossAxisSpacing: 16,
-                              childAspectRatio: 0.75,
-                            ),
-                            itemCount: achievements.length,
-                            itemBuilder: (context, index) {
-                              final ach = achievements[index];
-                              final badge = BadgesData.getBadgeById(ach.badgeId);
-                              
-                              return Column(
-                                children: [
-                                  Container(
-                                    height: 70,
-                                    width: 70,
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      gradient: const LinearGradient(
-                                        colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
-                                        begin: Alignment.topLeft,
-                                        end: Alignment.bottomRight,
+                              return GridView.builder(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                padding: EdgeInsets.zero,
+                                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 3,
+                                  mainAxisSpacing: 16,
+                                  crossAxisSpacing: 16,
+                                  childAspectRatio: 0.75,
+                                ),
+                                itemCount: badges.length,
+                                itemBuilder: (context, index) {
+                                  final badge = badges[index];
+                                  return Column(
+                                    children: [
+                                      Container(
+                                        height: 70,
+                                        width: 70,
+                                        decoration: BoxDecoration(
+                                          shape: BoxShape.circle,
+                                          gradient: const LinearGradient(
+                                            colors: [Color(0xFFFFD700), Color(0xFFFFA500)],
+                                            begin: Alignment.topLeft,
+                                            end: Alignment.bottomRight,
+                                          ),
+                                          boxShadow: [
+                                            BoxShadow(color: Colors.orange.withOpacity(0.4), blurRadius: 10, offset: const Offset(0, 5))
+                                          ],
+                                          border: Border.all(color: Colors.white, width: 2),
+                                        ),
+                                        child: Center(child: Icon(_getIconForBadge(badge.icon), size: 32, color: Colors.white)),
                                       ),
-                                      boxShadow: [
-                                        BoxShadow(color: Colors.orange.withOpacity(0.4), blurRadius: 10, offset: const Offset(0, 5))
-                                      ],
-                                      border: Border.all(color: Colors.white, width: 2),
-                                    ),
-                                    child: Center(child: Text(badge?.icon ?? '🏆', style: const TextStyle(fontSize: 32))),
-                                  ),
-                                  const SizedBox(height: 8),
-                                  Text(
-                                    badge?.title ?? 'Unknown',
-                                    textAlign: TextAlign.center,
-                                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87),
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ],
+                                      const SizedBox(height: 8),
+                                      Text(
+                                        badge.name,
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.black87),
+                                        maxLines: 2,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ],
+                                  );
+                                },
                               );
                             },
+                            loading: () => const Center(child: CircularProgressIndicator()),
+                            error: (e, st) => const Center(child: Text('Error loading badges')),
                           );
                         },
                       ),

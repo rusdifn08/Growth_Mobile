@@ -32,18 +32,37 @@ class User {
 }
 
 class AuthNotifier extends StateNotifier<User?> {
-  AuthNotifier() : super(null);
+  AuthNotifier() : super(null) {
+    loadSession();
+  }
 
-  void setUser(User user) {
+  Future<void> loadSession() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final userDataStr = prefs.getString('user_data');
+      if (userDataStr != null) {
+        state = User.fromJson(jsonDecode(userDataStr));
+      }
+    } catch (e) {
+      print('Failed to load session: $e');
+    }
+  }
+
+  Future<void> setUser(User user) async {
     state = user;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user_data', jsonEncode(user.toJson()));
   }
   
-  void setOfflineUser(String username) {
-    state = User(
+  Future<void> setOfflineUser(String username) async {
+    final user = User(
       id: 'offline-uuid',
       username: username,
       friendCode: username == 'rusdifn8' ? '123456' : '654321',
     );
+    state = user;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('user_data', jsonEncode(user.toJson()));
   }
 
   Future<void> updateProfile(String newUsername, String? newAvatarUrl) async {
@@ -68,6 +87,8 @@ class AuthNotifier extends StateNotifier<User?> {
       await LocalStorageService.remove('auth_token');
     } catch (_) {}
     state = null;
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.remove('user_data');
   }
 }
 

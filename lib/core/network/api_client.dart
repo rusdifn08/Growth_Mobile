@@ -3,14 +3,27 @@ import 'package:uuid/uuid.dart';
 import '../services/local_storage_service.dart';
 
 class ApiClient {
-  // Local URL for emulator
-  // static const String baseUrl = 'http://10.0.2.2:5050/api';
-  // static const String baseUrl = 'http://localhost:5050/api';
-
-  // Production URL on Render
-  static const String baseUrl = 'https://rust-labs.onrender.com/api';
+  // Override with: flutter run --dart-define=API_BASE_URL=http://10.0.2.2:8080/api
+  static const String baseUrl = String.fromEnvironment(
+    'API_BASE_URL',
+    defaultValue: 'https://rust-labs.onrender.com/api',
+  );
 
   static String? _cachedDeviceId;
+
+  static Uri websocketUri(String userId) {
+    final uri = Uri.parse(baseUrl);
+    final wsScheme = uri.scheme == 'https' ? 'wss' : 'ws';
+    final apiPath = uri.path.endsWith('/')
+        ? uri.path.substring(0, uri.path.length - 1)
+        : uri.path;
+
+    return uri.replace(
+      scheme: wsScheme,
+      path: '$apiPath/ws/chat/$userId',
+      query: '',
+    );
+  }
 
   static Future<String> getOrCreateDeviceId() async {
     if (_cachedDeviceId != null && _cachedDeviceId!.isNotEmpty) {

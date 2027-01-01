@@ -1,22 +1,31 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import '../../../../core/providers/auth_provider.dart';
 import '../../../../design_system/theme/app_colors.dart';
 
-class SplashScreen extends StatefulWidget {
+class SplashScreen extends ConsumerStatefulWidget {
   const SplashScreen({super.key});
 
   @override
-  State<SplashScreen> createState() => _SplashScreenState();
+  ConsumerState<SplashScreen> createState() => _SplashScreenState();
 }
 
-class _SplashScreenState extends State<SplashScreen> {
+class _SplashScreenState extends ConsumerState<SplashScreen> {
   @override
   void initState() {
     super.initState();
-    // Tunggu 3 detik, lalu navigasi ke halaman Login
+    // Tunggu 3 detik, lalu navigasi ke halaman Login atau Home
     Future.delayed(const Duration(seconds: 3), () {
-      if (mounted) context.go('/login');
+      if (mounted) {
+        final authUser = ref.read(authProvider);
+        if (authUser != null) {
+          context.go('/home');
+        } else {
+          context.go('/login');
+        }
+      }
     });
   }
 
@@ -29,32 +38,32 @@ class _SplashScreenState extends State<SplashScreen> {
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              padding: const EdgeInsets.all(28),
+              padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: AppColors.primary,
-                shape: BoxShape.circle,
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(32),
                 boxShadow: [
                   BoxShadow(
-                    color: AppColors.primary.withOpacity(0.5),
+                    color: AppColors.primaryLight.withOpacity(0.4),
                     blurRadius: 40,
-                    spreadRadius: 15,
+                    spreadRadius: 10,
                   ),
                 ],
               ),
-              child: const Icon(
-                Icons.rocket_launch_rounded,
-                size: 80,
-                color: Colors.white,
+              child: Image.asset(
+                'assets/icon.png',
+                width: 100,
+                height: 100,
               ),
             ).animate()
-              .scale(duration: 800.ms, curve: Curves.easeOutBack) // Bouncing in
-              .shimmer(delay: 1000.ms, duration: 1500.ms) // Efek kilau profesional
-              .slideY(begin: 0.1, end: 0, duration: 600.ms),
+              .scale(duration: 1000.ms, curve: Curves.elasticOut) // Bouncing in
+              .shimmer(delay: 800.ms, duration: 1500.ms) // Efek kilau profesional
+              .slideY(begin: 0.1, end: 0, duration: 800.ms),
             
             const SizedBox(height: 40),
             
             const Text(
-              'Mobile\nProductivity',
+              'Berkembang\nBersama',
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 34,
@@ -64,8 +73,8 @@ class _SplashScreenState extends State<SplashScreen> {
                 letterSpacing: -0.5,
               ),
             ).animate()
-              .fadeIn(delay: 400.ms, duration: 600.ms)
-              .slideY(begin: 0.3, end: 0, duration: 600.ms, curve: Curves.easeOutQuad),
+              .fadeIn(delay: 400.ms, duration: 800.ms)
+              .slideY(begin: 0.2, end: 0, duration: 800.ms, curve: Curves.easeOutQuart),
           ],
         ),
       ),

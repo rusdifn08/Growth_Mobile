@@ -23,6 +23,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
   final _usernameController = TextEditingController();
   final _passwordController = TextEditingController();
   bool _isLoading = false;
+  bool _obscurePassword = true;
 
   Future<void> _login() async {
     final username = _usernameController.text.trim();
@@ -87,10 +88,20 @@ class _LoginPageState extends ConsumerState<LoginPage> {
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(
-                  Icons.rocket_launch_rounded, 
-                  size: 56, 
-                  color: AppColors.primary
+                Container(
+                  padding: const EdgeInsets.all(16),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: AppColors.primaryLight.withOpacity(0.3),
+                        blurRadius: 30,
+                        spreadRadius: 5,
+                      ),
+                    ],
+                  ),
+                  child: Image.asset('assets/icon.png', width: 64, height: 64),
                 ).animate().scale(delay: 200.ms, duration: 600.ms, curve: Curves.easeOutBack),
                 
                 const SizedBox(height: 32),
@@ -114,7 +125,6 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                         textAlign: TextAlign.center,
                       ),
                       const SizedBox(height: 40),
-                      
                       ClayInput(
                         hintText: 'Username',
                         icon: Icons.person_rounded,
@@ -122,12 +132,22 @@ class _LoginPageState extends ConsumerState<LoginPage> {
                       ),
                       const SizedBox(height: 20),
                       ClayInput(
+                        controller: _passwordController,
                         hintText: 'Password',
                         icon: Icons.lock_rounded,
-                        obscureText: true,
-                        controller: _passwordController,
+                        obscureText: _obscurePassword,
+                        suffixIcon: IconButton(
+                          icon: Icon(
+                            _obscurePassword ? Icons.visibility_off_rounded : Icons.visibility_rounded,
+                            color: AppColors.textMuted,
+                          ),
+                          onPressed: () {
+                            setState(() {
+                              _obscurePassword = !_obscurePassword;
+                            });
+                          },
+                        ),
                       ),
-                      
                       const SizedBox(height: 40),
                       
                       _isLoading 
