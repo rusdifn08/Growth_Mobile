@@ -4,9 +4,17 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_animate/flutter_animate.dart';
 import 'dart:async';
 import '../providers/focus_provider.dart';
+import '../../../planner/presentation/providers/planner_providers.dart';
 
 class FocusPage extends ConsumerStatefulWidget {
-  const FocusPage({super.key});
+  final String? plannerItemId;
+  final String? initialTaskName;
+
+  const FocusPage({
+    super.key,
+    this.plannerItemId,
+    this.initialTaskName,
+  });
 
   @override
   ConsumerState<FocusPage> createState() => _FocusPageState();
@@ -71,7 +79,7 @@ class _FocusPageState extends ConsumerState<FocusPage> {
   }
 
   void _showCompletionDialog() {
-    final taskController = TextEditingController();
+    final taskController = TextEditingController(text: widget.initialTaskName ?? '');
     showDialog(
       context: context,
       barrierDismissible: false,
@@ -109,6 +117,12 @@ class _FocusPageState extends ConsumerState<FocusPage> {
               onPressed: () {
                 if (taskController.text.isNotEmpty) {
                   ref.read(focusProvider.notifier).saveSession(_workDurationMinutes, taskController.text);
+                  if (widget.plannerItemId != null) {
+                    ref.read(plannerRepositoryProvider).logActualMinutes(
+                          widget.plannerItemId!,
+                          _workDurationMinutes,
+                        );
+                  }
                   Navigator.pop(context);
                   _resetTimer();
                   ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Focus session saved to database!')));

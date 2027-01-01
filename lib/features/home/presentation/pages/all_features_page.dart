@@ -13,7 +13,7 @@ class AllFeaturesPage extends StatelessWidget {
       {'title': 'Habit Tracker', 'subtitle': 'Build habits', 'icon': Icons.track_changes_rounded, 'color': const Color(0xFFFF7A51), 'route': '/habit'},
       {'title': 'Focus Mode', 'subtitle': 'Pomodoro timer', 'icon': Icons.timer_rounded, 'color': const Color(0xFF2196F3), 'route': '/focus'},
       {'title': 'My Notes', 'subtitle': 'Write ideas', 'icon': Icons.edit_document, 'color': const Color(0xFF9C27B0), 'route': '/notes'},
-      {'title': 'Weekly Planner', 'subtitle': 'Plan week', 'icon': Icons.calendar_month_rounded, 'color': const Color(0xFFFF9800), 'route': '/weekly'},
+      {'title': 'Pro Planner', 'subtitle': 'Time-blocking & Auto-Plan', 'icon': Icons.calendar_month_rounded, 'color': const Color(0xFFFF9800), 'route': '/planner'},
       {'title': 'Money Wallet', 'subtitle': 'Track expenses', 'icon': Icons.account_balance_wallet_rounded, 'color': const Color(0xFF8BC34A), 'route': '/money'},
       {'title': 'KPI Dashboard', 'subtitle': 'SLA Metrics', 'icon': Icons.analytics_rounded, 'color': const Color(0xFF6B4EFF), 'route': '/kpi'},
       {'title': 'Social Community', 'subtitle': 'Share progress', 'icon': Icons.public_rounded, 'color': const Color(0xFF3F51B5), 'route': '/social'},

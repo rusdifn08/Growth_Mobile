@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../network/api_client.dart';
+import '../services/local_storage_service.dart';
 
 class User {
   final String id;
@@ -63,6 +64,9 @@ class AuthNotifier extends StateNotifier<User?> {
   }
 
   Future<void> logout() async {
+    try {
+      await LocalStorageService.remove('auth_token');
+    } catch (_) {}
     state = null;
   }
 }

@@ -10,6 +10,7 @@ import '../../features/todo/presentation/pages/todo_page.dart';
 import '../../features/focus/presentation/pages/focus_page.dart';
 import '../../features/notes/presentation/pages/notes_page.dart';
 import '../../features/weekly/presentation/pages/weekly_page.dart';
+import '../../features/planner/presentation/pages/planner_shell_page.dart';
 import '../../features/music/presentation/pages/music_page.dart';
 import '../../features/chat/presentation/pages/chat_list_page.dart';
 import '../../features/chat/presentation/pages/chat_room_page.dart';
@@ -33,9 +34,19 @@ final appRouter = GoRouter(
     // Feature Routes
     GoRoute(path: '/habit', builder: (context, state) => const HabitPage()),
     GoRoute(path: '/todo', builder: (context, state) => const TodoPage()),
-    GoRoute(path: '/focus', builder: (context, state) => const FocusPage()),
+    GoRoute(
+      path: '/focus',
+      builder: (context, state) {
+        final extra = state.extra as Map<String, dynamic>?;
+        return FocusPage(
+          plannerItemId: extra?['plannerItemId'] as String?,
+          initialTaskName: extra?['taskName'] as String?,
+        );
+      },
+    ),
     GoRoute(path: '/pomodoro', builder: (context, state) => const FocusPage()), // Alias
     GoRoute(path: '/notes', builder: (context, state) => const NotesPage()),
+    GoRoute(path: '/planner', builder: (context, state) => const PlannerShellPage()),
     GoRoute(path: '/weekly', builder: (context, state) => const WeeklyPage()),
     GoRoute(path: '/music', builder: (context, state) => const MusicPage()),
     GoRoute(path: '/chat', builder: (context, state) => const ChatListPage()),

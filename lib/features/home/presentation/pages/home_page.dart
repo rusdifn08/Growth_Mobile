@@ -421,7 +421,7 @@ class _HomePageState extends ConsumerState<HomePage> {
               children: [
                 _buildHorizontalActionTile(context, 'Store', 'Buy Items', Icons.store_rounded, const Color(0xFF6B4EFF), null, () => context.push('/shop')),
                 const SizedBox(width: 16),
-                _buildHorizontalActionTile(context, 'Weekly Task', 'Plan ahead', Icons.calendar_month_rounded, const Color(0xFFFF9800), null, () => context.push('/weekly')),
+                _buildHorizontalActionTile(context, 'Pro Planner', 'Time-blocking', Icons.calendar_month_rounded, const Color(0xFFFF9800), null, () => context.push('/planner')),
                 const SizedBox(width: 16),
                 _buildHorizontalActionTile(context, 'Chat', 'Messages', Icons.chat_bubble_rounded, const Color(0xFF00BCD4), 
                   chatState.unreadCount > 0 ? Badge(

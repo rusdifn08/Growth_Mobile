@@ -7,6 +7,7 @@ import '../../../../design_system/atoms/clay_card.dart';
 import '../../../../design_system/atoms/clay_button.dart';
 import '../../../../design_system/atoms/clay_input.dart';
 import '../../../../core/network/api_client.dart';
+import '../../../../core/services/local_storage_service.dart';
 
 import '../../../../core/providers/auth_provider.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -31,6 +32,7 @@ class _LoginPageState extends ConsumerState<LoginPage> {
     if ((username == 'rusdifn8' && password == '121234aa') ||
         (username == 'risaha15' && password == 'icaca123')) {
       
+      await LocalStorageService.remove('auth_token');
       ref.read(authProvider.notifier).setOfflineUser(username);
 
       if (mounted) {
@@ -49,6 +51,10 @@ class _LoginPageState extends ConsumerState<LoginPage> {
         'password': password,
       });
       
+      final token = response.data['token']?.toString();
+      if (token != null && token.isNotEmpty) {
+        await LocalStorageService.saveString('auth_token', token);
+      }
       final user = User.fromJson(response.data['user']);
       ref.read(authProvider.notifier).setUser(user);
 
